@@ -1,0 +1,33 @@
+using System.IO;
+
+namespace AlbionDpsMeter.App.Services;
+
+/// <summary>Fichiers de l'appli dans %APPDATA%\LiliumDpsMeter.</summary>
+public static class AppPaths
+{
+    public static string Folder { get; } = CreateFolder();
+
+    public static string Settings => Path.Combine(Folder, "settings.json");
+    public static string Codes => Path.Combine(Folder, "albion-codes.json");
+    public static string Diagnostic => Path.Combine(Folder, "diagnostic.log");
+    public static string Errors => Path.Combine(Folder, "errors.log");
+
+    private static string CreateFolder()
+    {
+        var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "LiliumDpsMeter");
+        Directory.CreateDirectory(folder);
+        return folder;
+    }
+
+    public static void LogError(Exception ex)
+    {
+        try
+        {
+            File.AppendAllText(Errors, $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {ex}\n\n");
+        }
+        catch
+        {
+            // journal au mieux
+        }
+    }
+}

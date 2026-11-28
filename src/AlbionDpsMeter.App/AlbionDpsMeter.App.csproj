@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <!-- Permet de compiler (pas d'exécuter) l'appli depuis Linux/macOS, ex. en CI. -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>LiliumDpsMeter</AssemblyName>
+    <RootNamespace>AlbionDpsMeter.App</RootNamespace>
+    <Product>Lilium DPS Meter</Product>
+    <Version>0.1.0</Version>
+    <ApplicationIcon>Themes\lilium.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AlbionDpsMeter.Core\AlbionDpsMeter.Core.csproj" />
+    <ProjectReference Include="..\AlbionDpsMeter.Capture\AlbionDpsMeter.Capture.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Themes\lilium.ico" />
+  </ItemGroup>
+
+</Project>

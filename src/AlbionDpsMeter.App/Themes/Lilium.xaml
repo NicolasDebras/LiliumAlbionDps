@@ -1,0 +1,205 @@
+<!--
+  Thème Lilium — noir & lilas. Mêmes jetons que lilium-site/frontend/src/styles.scss :
+  les vues n'utilisent que ces ressources (aucune couleur en dur ailleurs).
+-->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <Color x:Key="BgColor">#08070C</Color>
+  <Color x:Key="SurfaceColor">#15131C</Color>
+  <Color x:Key="LilacColor">#C8A2FF</Color>
+  <Color x:Key="LilacStrongColor">#A77BF3</Color>
+  <Color x:Key="LilacDeepColor">#7254BD</Color>
+
+  <SolidColorBrush x:Key="Bg" Color="#08070C" />
+  <SolidColorBrush x:Key="Bg2" Color="#0D0B14" />
+  <SolidColorBrush x:Key="Surface" Color="#15131C" />
+  <SolidColorBrush x:Key="Surface2" Color="#1F1B29" />
+  <SolidColorBrush x:Key="Surface3" Color="#282236" />
+  <!-- variable CSS glass : rgba(21, 19, 28, 0.72) -->
+  <SolidColorBrush x:Key="Glass" Color="#B815131C" />
+  <SolidColorBrush x:Key="Border" Color="#2E2840" />
+  <!-- variable CSS border-soft : rgba(200, 162, 255, 0.08) -->
+  <SolidColorBrush x:Key="BorderSoft" Color="#14C8A2FF" />
+  <SolidColorBrush x:Key="Text" Color="#ECE8F5" />
+  <SolidColorBrush x:Key="TextMuted" Color="#9D95B3" />
+  <SolidColorBrush x:Key="TextFaint" Color="#6F6886" />
+  <SolidColorBrush x:Key="Lilac" Color="#C8A2FF" />
+  <SolidColorBrush x:Key="LilacStrong" Color="#A77BF3" />
+  <SolidColorBrush x:Key="LilacDeep" Color="#7254BD" />
+  <!-- variable CSS lilac-soft : rgba(200, 162, 255, 0.12) -->
+  <SolidColorBrush x:Key="LilacSoft" Color="#1FC8A2FF" />
+  <SolidColorBrush x:Key="OnLilac" Color="#140F1F" />
+  <SolidColorBrush x:Key="Danger" Color="#FF6B8B" />
+  <SolidColorBrush x:Key="Success" Color="#7EE0B5" />
+  <!-- variable CSS series-1-wash : rgba(160, 122, 242, 0.12) -->
+  <SolidColorBrush x:Key="Series1Wash" Color="#1FA07AF2" />
+
+  <!-- variable CSS gradient : 135deg, #d9bcff 0 %, #a77bf3 55 %, #7254bd 100 % -->
+  <LinearGradientBrush x:Key="Gradient" StartPoint="0,0" EndPoint="1,1">
+    <GradientStop Color="#D9BCFF" Offset="0" />
+    <GradientStop Color="#A77BF3" Offset="0.55" />
+    <GradientStop Color="#7254BD" Offset="1" />
+  </LinearGradientBrush>
+
+  <!-- Barre du joueur local : dégradé Lilium plein. -->
+  <LinearGradientBrush x:Key="BarLocal" StartPoint="0,0" EndPoint="1,0">
+    <GradientStop Color="#7254BD" Offset="0" />
+    <GradientStop Color="#A77BF3" Offset="0.7" />
+    <GradientStop Color="#D9BCFF" Offset="1" />
+  </LinearGradientBrush>
+  <!-- Barres des autres joueurs : même teinte, atténuée. -->
+  <LinearGradientBrush x:Key="BarOther" StartPoint="0,0" EndPoint="1,0">
+    <GradientStop Color="#807254BD" Offset="0" />
+    <GradientStop Color="#A0A77BF3" Offset="1" />
+  </LinearGradientBrush>
+  <!-- Soins : vert « success », atténué. -->
+  <LinearGradientBrush x:Key="BarHeal" StartPoint="0,0" EndPoint="1,0">
+    <GradientStop Color="#60199E70" Offset="0" />
+    <GradientStop Color="#A07EE0B5" Offset="1" />
+  </LinearGradientBrush>
+
+  <CornerRadius x:Key="Radius">14</CornerRadius>
+  <CornerRadius x:Key="RadiusSm">10</CornerRadius>
+
+  <FontFamily x:Key="UiFont">Inter, Segoe UI Variable Text, Segoe UI</FontFamily>
+  <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
+
+  <DropShadowEffect x:Key="Shadow" BlurRadius="30" ShadowDepth="10" Direction="270" Opacity="0.45" Color="#000000" />
+  <DropShadowEffect x:Key="Glow" BlurRadius="18" ShadowDepth="0" Opacity="0.55" Color="#A77BF3" />
+
+  <!-- Bouton icône de la barre de titre. -->
+  <Style x:Key="IconButton" TargetType="Button">
+    <Setter Property="Foreground" Value="{StaticResource TextMuted}" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Width" Value="26" />
+    <Setter Property="Height" Value="26" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <Border x:Name="bg" Background="{TemplateBinding Background}" CornerRadius="8">
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="bg" Property="Background" Value="{StaticResource LilacSoft}" />
+              <Setter Property="Foreground" Value="{StaticResource Lilac}" />
+            </Trigger>
+            <Trigger Property="IsPressed" Value="True">
+              <Setter TargetName="bg" Property="Background" Value="{StaticResource Surface3}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <Style x:Key="DangerIconButton" TargetType="Button" BasedOn="{StaticResource IconButton}">
+    <Style.Triggers>
+      <Trigger Property="IsMouseOver" Value="True">
+        <Setter Property="Foreground" Value="{StaticResource Danger}" />
+      </Trigger>
+    </Style.Triggers>
+  </Style>
+
+  <!-- Onglet segmenté Dégâts / Soins (comme les « pills » du site). -->
+  <Style x:Key="SegmentButton" TargetType="RadioButton">
+    <Setter Property="Foreground" Value="{StaticResource TextMuted}" />
+    <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="RadioButton">
+          <Border x:Name="bg" Background="Transparent" CornerRadius="7" Padding="10,3">
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter Property="Foreground" Value="{StaticResource Text}" />
+            </Trigger>
+            <Trigger Property="IsChecked" Value="True">
+              <Setter TargetName="bg" Property="Background" Value="{StaticResource Gradient}" />
+              <Setter Property="Foreground" Value="{StaticResource OnLilac}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- Menu contextuel sombre. -->
+  <Style TargetType="ContextMenu">
+    <Setter Property="Background" Value="{StaticResource Surface}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Border}" />
+    <Setter Property="Foreground" Value="{StaticResource Text}" />
+    <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="ContextMenu">
+          <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                  BorderThickness="1" CornerRadius="10" Padding="4" Effect="{StaticResource Shadow}">
+            <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle" />
+          </Border>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <Style TargetType="MenuItem">
+    <Setter Property="Foreground" Value="{StaticResource Text}" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="MenuItem">
+          <Border x:Name="bg" Background="Transparent" CornerRadius="7" Padding="10,6">
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="18" />
+                <ColumnDefinition Width="*" />
+              </Grid.ColumnDefinitions>
+              <TextBlock x:Name="check" Text="&#xE73E;" FontFamily="{StaticResource IconFont}" FontSize="11"
+                         Foreground="{StaticResource Lilac}" VerticalAlignment="Center" Visibility="Hidden" />
+              <ContentPresenter Grid.Column="1" ContentSource="Header" RecognizesAccessKey="True" />
+            </Grid>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsHighlighted" Value="True">
+              <Setter TargetName="bg" Property="Background" Value="{StaticResource LilacSoft}" />
+            </Trigger>
+            <Trigger Property="IsChecked" Value="True">
+              <Setter TargetName="check" Property="Visibility" Value="Visible" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+              <Setter Property="Foreground" Value="{StaticResource TextFaint}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <Style TargetType="Separator">
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Separator">
+          <Border Height="1" Margin="6,4" Background="{StaticResource Border}" />
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <Style TargetType="ToolTip">
+    <Setter Property="Background" Value="{StaticResource Surface2}" />
+    <Setter Property="Foreground" Value="{StaticResource Text}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Border}" />
+    <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
+    <Setter Property="FontSize" Value="11" />
+  </Style>
+</ResourceDictionary>
