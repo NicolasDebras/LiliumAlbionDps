@@ -29,6 +29,7 @@ public sealed class MeterViewModel : ObservableObject, IDisposable
     private int _tick;
 
     private readonly Updater _updater = new();
+    private readonly IconCache _icons = new();
     private ReleaseInfo? _release;
     private string _updateText = "";
     private bool _updateBusy;
@@ -40,7 +41,8 @@ public sealed class MeterViewModel : ObservableObject, IDisposable
         _settings = settings;
         _meter.AutoResetAfter = settings.AutoResetSeconds > 0 ? TimeSpan.FromSeconds(settings.AutoResetSeconds) : null;
         _diagnostic.Enabled = settings.Diagnostic;
-        Detail = new DetailViewModel(_meter, LoadSpells()) { PartyOnly = settings.PartyOnly };
+        _icons.Enabled = settings.ShowIcons;
+        Detail = new DetailViewModel(_meter, LoadSpells(), _icons) { PartyOnly = settings.PartyOnly };
 
         ResetCommand = new RelayCommand(() =>
         {
@@ -54,6 +56,7 @@ public sealed class MeterViewModel : ObservableObject, IDisposable
         InstallUpdateCommand = new RelayCommand(() => _ = InstallUpdateAsync());
         OpenReleaseCommand = new RelayCommand(OpenRelease);
         CheckUpdateCommand = new RelayCommand(() => _ = CheckUpdateAsync(manual: true));
+        ToggleIconsCommand = new RelayCommand(() => ShowIcons = !ShowIcons);
         DismissUpdateCommand = new RelayCommand(() =>
         {
             _updateDismissed = true;
@@ -77,6 +80,7 @@ public sealed class MeterViewModel : ObservableObject, IDisposable
     public ICommand OpenReleaseCommand { get; }
     public ICommand CheckUpdateCommand { get; }
     public ICommand DismissUpdateCommand { get; }
+    public ICommand ToggleIconsCommand { get; }
 
     /// <summary>La mise à jour est installée : l'appli doit sauvegarder ses réglages et relancer l'exe.</summary>
     public event Action? RestartRequested;
@@ -101,6 +105,20 @@ public sealed class MeterViewModel : ObservableObject, IDisposable
     {
         get => _settings.CheckUpdates;
         set { _settings.CheckUpdates = value; Raise(); }
+    }
+
+    /// <summary>Icônes des sorts (render.albiononline.com, mises en cache) : coupé par défaut.</summary>
+    public bool ShowIcons
+    {
+        get => _settings.ShowIcons;
+        set
+        {
+            if (_settings.ShowIcons == value) return;
+            _settings.ShowIcons = value;
+            _icons.Enabled = value;
+            Raise();
+            Detail.RefreshSpells();
+        }
     }
 
     /// <summary>Mode compact (overlay en jeu) ou page principale ; l'appli affiche la fenêtre correspondante.</summary>
@@ -404,6 +422,7 @@ public sealed class MeterViewModel : ObservableObject, IDisposable
         _capture?.Dispose();
         _diagnostic.Dispose();
         _updater.Dispose();
+        _icons.Dispose();
         _settings.Save();
     }
 }

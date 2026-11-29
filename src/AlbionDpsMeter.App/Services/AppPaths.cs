@@ -13,6 +13,8 @@ public static class AppPaths
     public static string Spells => Path.Combine(Folder, "spells.json");
     public static string Diagnostic => Path.Combine(Folder, "diagnostic.log");
     public static string Errors => Path.Combine(Folder, "errors.log");
+    /// <summary>Cache des icônes de sorts (option « Icônes des sorts »).</summary>
+    public static string Icons => Directory.CreateDirectory(Path.Combine(Folder, "icons")).FullName;
 
     private static string CreateFolder()
     {

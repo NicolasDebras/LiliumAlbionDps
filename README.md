@@ -12,8 +12,10 @@ DPS meter pour **Albion Online** (client lourd Windows, WPF / .NET 8) au thème 
 
 Le meter **écoute passivement** le trafic UDP du jeu (protocole Photon, ports 5055/5056) avec Npcap,
 comme les outils de stats tolérés par Sandbox Interactive. Il ne lit pas la mémoire du jeu,
-n'injecte rien, ne modifie rien et n'envoie aucune donnée de jeu. Sa seule requête réseau : la recherche
-d'une nouvelle version sur les Releases GitHub au démarrage (désactivable, voir « Mises à jour »).
+n'injecte rien, ne modifie rien et n'envoie aucune donnée de jeu. Ses seules requêtes réseau : la recherche
+d'une nouvelle version sur les Releases GitHub au démarrage (désactivable, voir « Mises à jour ») et, si vous activez
+l'option **Icônes des sorts** (coupée par défaut), le téléchargement des icônes sur le CDN officiel
+`render.albiononline.com` (seul l'identifiant public du sort est demandé ; icônes gardées dans `icons\`).
 
 - `HealthUpdate` / `HealthUpdates` : variation de vie d'une cible et auteur. Négative : dégâts, positive : soin.
   Le paramètre « sort » donne l'index du sort dans `spells.xml` du jeu : il sert à la répartition par sort.
@@ -56,17 +58,18 @@ de l'overlay y ramène. Le dernier mode utilisé est repris au lancement suivant
 | ⧉ | Copie le classement au format Discord |
 | ⤡ / ⤢ | Mode compact / retour à la page principale |
 | 📌 | Compact : toujours au premier plan |
-| ⚙ | Options : moi seulement, nouveau combat à chaque zone ou après 30 s de calme, opacité (compact), mode diagnostic |
+| ⚙ | Options : moi seulement, nouveau combat à chaque zone ou après 30 s de calme, opacité (compact), mode diagnostic, icônes des sorts |
 
 Page principale : « Tableau / Graphique » au-dessus des joueurs. **Graphique** superpose une courbe par joueur
 (DPS ou HPS, moyenne sur 5 s) pour comparer le combat ; chaque joueur garde sa couleur, la vôtre est plus épaisse,
 un clic sur la légende masque une courbe, le survol affiche les valeurs de chacun à cette seconde (8 courbes au plus,
 les autres restent dans le tableau). En **Tableau**, cliquer un en-tête de colonne pour trier, une ligne pour voir les sorts et la courbe (DPS et HPS,
-moyenne sur 5 s) de ce joueur, un combat à gauche pour revoir un combat archivé. La fame de session se remet à zéro
+moyenne sur 5 s) de ce joueur, un combat à gauche pour revoir un combat archivé. Le bouton image de la carte « Sorts »
+(ou ⚙ → « Icônes des sorts ») affiche l'icône de chaque sort. La fame de session se remet à zéro
 avec le bouton ⟲ de la tuile fame (elle n'est pas effacée par « Nouveau combat »).
 
 Pour déplacer une fenêtre, glisser sa barre de titre. Pour la redimensionner, tirer le coin inférieur droit.
-Les réglages vont dans `%APPDATA%\LiliumDpsMeter\` (`settings.json`, `albion-codes.json`, `errors.log`).
+Les réglages vont dans `%APPDATA%\LiliumDpsMeter\` (`settings.json`, `albion-codes.json`, `errors.log`, cache `icons\`).
 
 ## Mises à jour
 

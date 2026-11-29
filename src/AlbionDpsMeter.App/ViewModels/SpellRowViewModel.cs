@@ -1,4 +1,6 @@
 using System.Windows;
+using System.Windows.Media;
+using AlbionDpsMeter.App.Services;
 using AlbionDpsMeter.Core.Albion;
 using AlbionDpsMeter.Core.Meter;
 
@@ -17,6 +19,9 @@ public sealed class SpellRowViewModel : ObservableObject
     private bool _isHeal;
     private GridLength _bar = new(0, GridUnitType.Star);
     private GridLength _rest = new(1, GridUnitType.Star);
+    private ImageSource? _icon;
+    private string? _iconId;
+    private bool _showIcon;
 
     public string Name { get => _name; private set => Set(ref _name, value); }
     public string Amount { get => _amount; private set => Set(ref _amount, value); }
@@ -28,9 +33,22 @@ public sealed class SpellRowViewModel : ObservableObject
     public bool IsHeal { get => _isHeal; private set => Set(ref _isHeal, value); }
     public GridLength Bar { get => _bar; private set => Set(ref _bar, value); }
     public GridLength Rest { get => _rest; private set => Set(ref _rest, value); }
+    /// <summary>Icône du sort (option « Icônes des sorts ») ; null = emplacement neutre.</summary>
+    public ImageSource? Icon { get => _icon; private set => Set(ref _icon, value); }
+    /// <summary>Option activée : la colonne d'icône est affichée (emplacement neutre tant que l'icône manque).</summary>
+    public bool ShowIcon { get => _showIcon; private set => Set(ref _showIcon, value); }
 
-    public void Update(SpellStats spell, bool heal, double total, double best, SpellCatalog catalog)
+    public void Update(SpellStats spell, bool heal, double total, double best, SpellCatalog catalog, IconCache? icons = null)
     {
+        // Les lignes sont réutilisées par position : l'icône qui arrive doit encore correspondre au sort affiché.
+        ShowIcon = icons is { Enabled: true };
+        var iconId = ShowIcon ? catalog.Find(spell.SpellIndex)?.Id : null;
+        _iconId = iconId;
+        Icon = iconId is null ? null : icons!.Spell(iconId, image =>
+        {
+            if (_iconId == iconId) Icon = image;
+        });
+
         var amount = heal ? spell.Heal : spell.Damage;
         var hits = heal ? spell.HealHits : spell.Hits;
         var fraction = best > 0 ? Math.Clamp(amount / best, 0, 1) : 0;

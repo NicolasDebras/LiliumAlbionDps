@@ -5,7 +5,7 @@ DPS meter Albion Online, client lourd WPF (.NET 8) au thème Lilium. Capture pas
 ## Carte
 - `src/AlbionDpsMeter.Core` — logique pure, sans dépendance : `Photon/` (Protocol18 = format actuel d'Albion, Protocol16 en option ; parseur de paquets + fragments), `Albion/` (`AlbionCodes` = codes JSON modifiables, `AlbionMessageRouter`, `EventDump`), `Meter/` (`DamageMeter` thread-safe, `MeterFormat`)
 - `src/AlbionDpsMeter.Capture` — SharpPcap/PacketDotNet → `PhotonPacketParser`
-- `src/AlbionDpsMeter.App` — WPF (MVVM maison, `ViewModels/`) : `MainWindow` = page principale (`DetailViewModel`), `CompactWindow` = overlay en jeu, bascule dans `App.xaml.cs` ; réglages `%APPDATA%\LiliumDpsMeter`
+- `src/AlbionDpsMeter.App` — WPF (MVVM maison, `ViewModels/`) : `MainWindow` = page principale (`DetailViewModel`), `CompactWindow` = overlay en jeu, bascule dans `App.xaml.cs` ; réglages `%APPDATA%\LiliumDpsMeter` ; `Services/IconCache` = icônes de sorts (render.albiononline.com, option coupée par défaut, URL dans `Core/Albion/IconUrls`)
 - `src/AlbionDpsMeter.App/Data/spells.json` — généré par `tools/SpellsGen` (ne pas éditer ni relire en entier, ~1 Mo)
 - `tests/AlbionDpsMeter.Core.Tests` — xUnit ; `PhotonBuilder` fabrique de vrais paquets
 

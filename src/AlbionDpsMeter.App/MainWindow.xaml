@@ -37,8 +37,9 @@
             </Border.Style>
           </Border>
         </Grid>
-        <Grid Margin="8,0" VerticalAlignment="Center">
+        <Grid Margin="3,0,8,0" VerticalAlignment="Center">
           <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
             <ColumnDefinition Width="*" />
             <ColumnDefinition Width="56" />
             <ColumnDefinition Width="42" />
@@ -46,16 +47,26 @@
             <ColumnDefinition Width="52" />
             <ColumnDefinition Width="52" />
           </Grid.ColumnDefinitions>
-          <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis">
+          <!-- Icône du sort (option) : emplacement neutre tant qu'elle n'est pas chargée -->
+          <Grid Width="20" Height="20" Margin="0,0,7,0"
+                Visibility="{Binding ShowIcon, Converter={StaticResource BoolToVisibility}}">
+            <Border CornerRadius="5" Background="{StaticResource Surface3}" />
+            <Border CornerRadius="5" RenderOptions.BitmapScalingMode="HighQuality">
+              <Border.Background>
+                <ImageBrush ImageSource="{Binding Icon}" Stretch="UniformToFill" />
+              </Border.Background>
+            </Border>
+          </Grid>
+          <TextBlock Grid.Column="1" Margin="5,0,0,0" Text="{Binding Name}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis">
             <TextBlock.Effect>
               <DropShadowEffect BlurRadius="4" ShadowDepth="0" Opacity="0.8" Color="#08070C" />
             </TextBlock.Effect>
           </TextBlock>
-          <TextBlock Grid.Column="1" Text="{Binding Amount}" FontSize="12" FontWeight="Bold" HorizontalAlignment="Right" />
-          <TextBlock Grid.Column="2" Text="{Binding Share}" FontSize="11" Foreground="{StaticResource TextMuted}" HorizontalAlignment="Right" />
-          <TextBlock Grid.Column="3" Text="{Binding Hits}" FontSize="11" Opacity="0.8" HorizontalAlignment="Right" />
-          <TextBlock Grid.Column="4" Text="{Binding Average}" FontSize="11" Opacity="0.8" HorizontalAlignment="Right" />
-          <TextBlock Grid.Column="5" Text="{Binding Max}" FontSize="11" Opacity="0.8" HorizontalAlignment="Right" />
+          <TextBlock Grid.Column="2" Text="{Binding Amount}" FontSize="12" FontWeight="Bold" HorizontalAlignment="Right" />
+          <TextBlock Grid.Column="3" Text="{Binding Share}" FontSize="11" Foreground="{StaticResource TextMuted}" HorizontalAlignment="Right" />
+          <TextBlock Grid.Column="4" Text="{Binding Hits}" FontSize="11" Opacity="0.8" HorizontalAlignment="Right" />
+          <TextBlock Grid.Column="5" Text="{Binding Average}" FontSize="11" Opacity="0.8" HorizontalAlignment="Right" />
+          <TextBlock Grid.Column="6" Text="{Binding Max}" FontSize="11" Opacity="0.8" HorizontalAlignment="Right" />
         </Grid>
       </Grid>
     </DataTemplate>
@@ -95,6 +106,7 @@
                 <Separator />
                 <MenuItem Header="Mode diagnostic (journal des événements)" IsCheckable="True" IsChecked="{Binding Diagnostic}" />
                 <MenuItem Header="Ouvrir le dossier des réglages" Command="{Binding OpenFolderCommand}" />
+                <MenuItem Header="Icônes des sorts (render.albiononline.com)" IsCheckable="True" IsChecked="{Binding ShowIcons}" />
                 <Separator />
                 <MenuItem Header="Vérifier les mises à jour au démarrage" IsCheckable="True" IsChecked="{Binding CheckUpdatesAtStartup}" />
                 <MenuItem Header="Rechercher une mise à jour maintenant" Command="{Binding CheckUpdateCommand}" />
@@ -413,21 +425,37 @@
                   <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
                   </Grid.ColumnDefinitions>
                   <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
                     <Run Text="SORTS" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextMuted}" />
                     <Run Text="·" Foreground="{StaticResource TextFaint}" />
                     <Run Text="{Binding Detail.SelectedTitle, Mode=OneWay}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource Text}" />
                   </TextBlock>
-                  <Border Grid.Column="1" Background="{StaticResource Bg2}" BorderBrush="{StaticResource BorderSoft}" BorderThickness="1" CornerRadius="9" Padding="2">
+                  <!-- Icônes des sorts (render.albiononline.com) : lilas quand l'option est active -->
+                  <Button Grid.Column="1" Margin="0,0,6,0" Content="&#xE8B9;" Command="{Binding ToggleIconsCommand}">
+                    <Button.Style>
+                      <Style TargetType="Button" BasedOn="{StaticResource IconButton}">
+                        <Setter Property="ToolTip" Value="Afficher les icônes des sorts (téléchargées depuis render.albiononline.com, puis gardées en cache)" />
+                        <Style.Triggers>
+                          <DataTrigger Binding="{Binding ShowIcons}" Value="True">
+                            <Setter Property="Foreground" Value="{StaticResource Lilac}" />
+                            <Setter Property="ToolTip" Value="Masquer les icônes des sorts" />
+                          </DataTrigger>
+                        </Style.Triggers>
+                      </Style>
+                    </Button.Style>
+                  </Button>
+                  <Border Grid.Column="2" Background="{StaticResource Bg2}" BorderBrush="{StaticResource BorderSoft}" BorderThickness="1" CornerRadius="9" Padding="2">
                     <StackPanel Orientation="Horizontal">
                       <RadioButton Style="{StaticResource SegmentButton}" GroupName="SpellSort" Content="Dégâts" IsChecked="{Binding Detail.ShowDamageSpells}" />
                       <RadioButton Style="{StaticResource SegmentButton}" GroupName="SpellSort" Content="Soins" IsChecked="{Binding Detail.ShowHealSpells}" />
                     </StackPanel>
                   </Border>
                 </Grid>
-                <Grid DockPanel.Dock="Top" Margin="8,0,8,4">
+                <Grid DockPanel.Dock="Top" Margin="3,0,8,4">
                   <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="56" />
                     <ColumnDefinition Width="42" />
@@ -435,12 +463,14 @@
                     <ColumnDefinition Width="52" />
                     <ColumnDefinition Width="52" />
                   </Grid.ColumnDefinitions>
-                  <TextBlock Style="{StaticResource StatLabel}" Text="Sort" />
-                  <TextBlock Grid.Column="1" Style="{StaticResource StatLabel}" Text="Total" HorizontalAlignment="Right" />
-                  <TextBlock Grid.Column="2" Style="{StaticResource StatLabel}" Text="%" HorizontalAlignment="Right" />
-                  <TextBlock Grid.Column="3" Style="{StaticResource StatLabel}" Text="Coups" HorizontalAlignment="Right" />
-                  <TextBlock Grid.Column="4" Style="{StaticResource StatLabel}" Text="Moy." HorizontalAlignment="Right" />
-                  <TextBlock Grid.Column="5" Style="{StaticResource StatLabel}" Text="Max" HorizontalAlignment="Right" />
+                  <!-- Même largeur que la colonne d'icône des lignes -->
+                  <Border Width="27" Visibility="{Binding ShowIcons, Converter={StaticResource BoolToVisibility}}" />
+                  <TextBlock Grid.Column="1" Margin="5,0,0,0" Style="{StaticResource StatLabel}" Text="Sort" />
+                  <TextBlock Grid.Column="2" Style="{StaticResource StatLabel}" Text="Total" HorizontalAlignment="Right" />
+                  <TextBlock Grid.Column="3" Style="{StaticResource StatLabel}" Text="%" HorizontalAlignment="Right" />
+                  <TextBlock Grid.Column="4" Style="{StaticResource StatLabel}" Text="Coups" HorizontalAlignment="Right" />
+                  <TextBlock Grid.Column="5" Style="{StaticResource StatLabel}" Text="Moy." HorizontalAlignment="Right" />
+                  <TextBlock Grid.Column="6" Style="{StaticResource StatLabel}" Text="Max" HorizontalAlignment="Right" />
                 </Grid>
                 <Grid>
                   <ScrollViewer VerticalScrollBarVisibility="Auto">

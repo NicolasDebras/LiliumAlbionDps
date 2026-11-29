@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Media;
 using AlbionDpsMeter.App.Controls;
+using AlbionDpsMeter.App.Services;
 using System.Windows.Input;
 using AlbionDpsMeter.Core.Albion;
 using AlbionDpsMeter.Core.Meter;
@@ -51,10 +52,13 @@ public sealed class DetailViewModel : ObservableObject
     private IReadOnlyList<ChartSeries> _graphSeries = Array.Empty<ChartSeries>();
     private string _graphNote = "";
 
-    public DetailViewModel(DamageMeter meter, SpellCatalog catalog)
+    private readonly IconCache? _icons;
+
+    public DetailViewModel(DamageMeter meter, SpellCatalog catalog, IconCache? icons = null)
     {
         _meter = meter;
         _catalog = catalog;
+        _icons = icons;
         _selectedFight = new FightOptionViewModel(null, "Combat en cours");
         Fights.Add(_selectedFight);
         ResetSessionFameCommand = new RelayCommand(() =>
@@ -254,6 +258,9 @@ public sealed class DetailViewModel : ObservableObject
         else UpdateSelection();
     }
 
+    /// <summary>Option « Icônes des sorts » basculée : les lignes de sorts affichent ou retirent les icônes tout de suite.</summary>
+    public void RefreshSpells() => UpdateSelection();
+
     private void SetHealSpells(bool heal)
     {
         _showHealSpells = heal;
@@ -289,7 +296,7 @@ public sealed class DetailViewModel : ObservableObject
         for (var i = 0; i < spells.Count; i++)
         {
             if (i >= Spells.Count) Spells.Add(new SpellRowViewModel());
-            Spells[i].Update(spells[i], heal, total, best, _catalog);
+            Spells[i].Update(spells[i], heal, total, best, _catalog, _icons);
         }
         while (Spells.Count > spells.Count) Spells.RemoveAt(Spells.Count - 1);
         HasNoSpells = spells.Count == 0;

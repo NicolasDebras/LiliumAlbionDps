@@ -8,7 +8,7 @@ using AlbionDpsMeter.Core.Update;
 namespace AlbionDpsMeter.App.Services;
 
 /// <summary>
-/// Mise à jour depuis les Releases GitHub du dépôt : seule requête réseau de l'appli (aucune donnée de jeu envoyée).
+/// Mise à jour depuis les Releases GitHub du dépôt (aucune donnée de jeu envoyée ; l'autre requête possible = icônes des sorts, en option).
 /// Le zip est vérifié avec l'empreinte SHA-256 publiée par la CI, puis les fichiers sont remplacés (l'exe en cours est
 /// renommé en .old) et l'appli redémarre.
 /// </summary>
