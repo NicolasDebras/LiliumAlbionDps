@@ -103,8 +103,9 @@ Mêmes vérifications pour :
 
 - **Sorts** (`HealthUpdate.SpellIndex`, 7 par défaut) : lancer 2 ou 3 sorts connus sur un mannequin ; la page principale
   doit afficher leurs noms. Un sort affiché « Sort #n » est absent du catalogue, « Attaque auto » = coups sans sort (attaques automatiques).
-- **Fame** (`UpdateFameEvent`, 72 par défaut, et `Fame` : `FameGained`, `TotalFame`, `PremiumBonus` (+50 %), `SatchelFame`,
-  `Scale` = 10000 car le jeu envoie la fame en virgule fixe) : tuer un mob et comparer avec le gain affiché en jeu.
+- **Fame** (`UpdateFameEvent`, 82 par défaut, et `Fame` : `FameGained` = gain primes comprises, `TotalFame`,
+  `Scale` = 10000 car le jeu envoie la fame en virgule fixe) : tuer un mob et comparer avec le gain affiché en jeu ;
+  la fame totale (`TotalFame`) doit augmenter exactement du gain.
 - **Groupe** (`PartyJoinedEvent` 230, `PartyDisbandedEvent` 231, `PartyPlayerJoinedEvent` 232, `PartyPlayerLeftEvent` 234,
   `PartyPlayerUpdatedEvent` 239, `PartyMemberSeenEvents` [278], index dans `Party`) : inviter puis exclure quelqu'un,
   la colonne « groupe » doit suivre ; lancer le meter déjà en groupe, les membres doivent apparaître en quelques secondes.

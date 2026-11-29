@@ -169,9 +169,10 @@ public class PartyTests
     }
 
     [Fact]
-    public void Fame_adds_premium_and_satchel_bonuses()
+    public void Fame_gain_is_taken_as_sent_bonuses_already_included()
     {
         Event(_codes.UpdateFameEvent, new() { [0] = 1L, [2] = 1000_0000L, [5] = true, [10] = 200_0000L });
-        Assert.Equal(1700, _meter.Fame(T0).Session, 6); // 1000 × 1,5 + 200
+        // Vu en jeu : la fame totale augmente exactement du gain envoyé ; premium et sacoche y sont déjà.
+        Assert.Equal(1000, _meter.Fame(T0).Session, 6);
     }
 }

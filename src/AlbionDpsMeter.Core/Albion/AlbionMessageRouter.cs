@@ -103,14 +103,9 @@ public sealed class AlbionMessageRouter : IPhotonListener
         if (AsLong(Get(p, f.ObjectId)) is { } id && _meter.LocalPlayerId is { } local && id != local) return;
 
         var total = AsDouble(Get(p, f.TotalFame)) / scale;
+        // Gain réel, primes comprises (premium…) : vérifié en jeu, la fame totale augmente exactement de cette valeur.
         var gained = AsDouble(Get(p, f.FameGained)) / scale;
-        if (gained is { } baseFame)
-        {
-            // Comme en jeu : +50 % avec le premium, plus la fame de sacoche.
-            if (Get(p, f.PremiumBonus) is true) gained = baseFame * 1.5;
-            if (AsDouble(Get(p, f.SatchelFame)) is { } satchel && satchel > 0) gained += satchel / scale;
-        }
-        else if (total is not null && _lastTotalFame is { } previous) gained = total - previous;
+        if (gained is null && total is not null && _lastTotalFame is { } previous) gained = total - previous;
         if (total is not null) _lastTotalFame = total;
         if (gained is { } value) _meter.RecordFame(value, _clock());
     }

@@ -21,15 +21,15 @@ public sealed class AlbionCodes
     public int NewCharacterEvent { get; set; } = 29;
     /// <summary>Réponse à l'opération Join : arrivée dans une zone, donne l'id et le nom du joueur local.</summary>
     public int JoinOperation { get; set; } = 2;
-    /// <summary>Fame gagnée par le joueur local (le jeu n'envoie pas celle des autres).</summary>
-    public int UpdateFameEvent { get; set; } = 72;
+    /// <summary>Fame gagnée par le joueur local (le jeu n'envoie pas celle des autres). Vérifié en jeu (novembre 2026).</summary>
+    public int UpdateFameEvent { get; set; } = 82;
 
     /// <summary>
     /// Révision des valeurs par défaut. Un <c>albion-codes.json</c> d'une révision plus ancienne est remplacé
     /// (copie gardée en <c>.bak</c>) : sinon un fichier écrit par une ancienne version garderait des codes périmés.
     /// </summary>
     public int Revision { get; set; } = CurrentRevision;
-    public const int CurrentRevision = 2;
+    public const int CurrentRevision = 3;
 
     // Groupe (party) : composition du groupe, pour le filtre « Mon groupe ».
     // Vérifiés en jeu (novembre 2026) : 230 et 234. Les autres suivent le même décalage (+18) que ces deux-là.
@@ -85,11 +85,8 @@ public sealed class AlbionCodes
         public byte ObjectId { get; set; } = 0;
         /// <summary>Fame totale du personnage : sert si le gain n'est pas transmis (différence entre deux valeurs).</summary>
         public byte TotalFame { get; set; } = 1;
+        /// <summary>Gain, primes comprises (la fame totale augmente exactement de cette valeur).</summary>
         public byte FameGained { get; set; } = 2;
-        /// <summary>Booléen « bonus premium » : +50 % sur la fame gagnée.</summary>
-        public byte PremiumBonus { get; set; } = 5;
-        /// <summary>Fame de sacoche (Satchel of Insight), ajoutée au gain.</summary>
-        public byte SatchelFame { get; set; } = 10;
         /// <summary>Le jeu transmet la fame en virgule fixe : valeur reçue / Scale = fame affichée en jeu.</summary>
         public double Scale { get; set; } = 10000;
     }
