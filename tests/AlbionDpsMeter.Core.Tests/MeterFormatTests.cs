@@ -68,6 +68,18 @@ public class MeterFormatTests
         Assert.Equal(expected, MeterFormat.NiceCeiling(value), 6);
     }
 
+    [Theory]
+    [InlineData(2500, 5)]
+    [InlineData(2000, 4)]
+    [InlineData(5000, 5)]
+    [InlineData(1000, 4)]
+    [InlineData(250, 5)]
+    [InlineData(0, 4)]
+    public void Axis_divisions_give_round_ticks(double top, int expected)
+    {
+        Assert.Equal(expected, MeterFormat.AxisDivisions(top));
+    }
+
     [Fact]
     public void Fight_label_shows_time_duration_damage_and_fame()
     {

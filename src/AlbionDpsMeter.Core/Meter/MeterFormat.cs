@@ -50,6 +50,17 @@ public static class MeterFormat
         return 10 * magnitude;
     }
 
+    /// <summary>
+    /// Nombre d'intervalles de l'axe pour un sommet donné par <see cref="NiceCeiling"/>, pour des graduations rondes :
+    /// 2 500 → 5 (pas de 500), 2 000 → 4 (500), 5 000 → 5 (1 000), 1 000 → 4 (250).
+    /// </summary>
+    public static int AxisDivisions(double top)
+    {
+        if (top <= 0 || double.IsNaN(top) || double.IsInfinity(top)) return 4;
+        var leading = top / Math.Pow(10, Math.Floor(Math.Log10(top)));
+        return Math.Abs(leading - 2.5) < 1e-9 || Math.Abs(leading - 5) < 1e-9 ? 5 : 4;
+    }
+
     /// <summary>Libellé d'un combat de l'historique : « 20:14 · 1:32 · 1,2M » (heure locale, durée, dégâts).</summary>
     public static string FightLabel(FightDetail fight)
     {

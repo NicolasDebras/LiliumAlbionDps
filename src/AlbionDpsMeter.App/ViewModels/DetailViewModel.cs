@@ -1,4 +1,7 @@
 using System.Collections.ObjectModel;
+using System.Windows;
+using System.Windows.Media;
+using AlbionDpsMeter.App.Controls;
 using System.Windows.Input;
 using AlbionDpsMeter.Core.Albion;
 using AlbionDpsMeter.Core.Meter;
@@ -40,6 +43,14 @@ public sealed class DetailViewModel : ObservableObject
     private IReadOnlyList<double> _timeline = Array.Empty<double>();
     private IReadOnlyList<double> _healTimeline = Array.Empty<double>();
 
+    // Graphique superposé (une courbe par joueur).
+    private readonly SeriesSlots _slots = new();
+    private readonly HashSet<string> _hiddenSeries = new(StringComparer.Ordinal);
+    private bool _showGraph;
+    private bool _graphHeal;
+    private IReadOnlyList<ChartSeries> _graphSeries = Array.Empty<ChartSeries>();
+    private string _graphNote = "";
+
     public DetailViewModel(DamageMeter meter, SpellCatalog catalog)
     {
         _meter = meter;
@@ -57,6 +68,49 @@ public sealed class DetailViewModel : ObservableObject
     public ObservableCollection<DetailRowViewModel> Rows { get; } = new();
     public ObservableCollection<SpellRowViewModel> Spells { get; } = new();
     public ICommand ResetSessionFameCommand { get; }
+    public ObservableCollection<LegendItemViewModel> Legend { get; } = new();
+
+    /// <summary>« Tableau » ou « Graphique » (courbes superposées des joueurs) pour le combat affiché.</summary>
+    public bool ShowGraph
+    {
+        get => _showGraph;
+        set
+        {
+            if (!Set(ref _showGraph, value)) return;
+            Raise(nameof(ShowTable));
+            UpdateGraph();
+        }
+    }
+
+    public bool ShowTable
+    {
+        get => !_showGraph;
+        set { if (value) ShowGraph = false; }
+    }
+
+    /// <summary>Courbes de soins (HPS) au lieu des dégâts (DPS).</summary>
+    public bool GraphHeal
+    {
+        get => _graphHeal;
+        set
+        {
+            if (!Set(ref _graphHeal, value)) return;
+            Raise(nameof(GraphDamage));
+            Raise(nameof(GraphUnit));
+            UpdateGraph();
+        }
+    }
+
+    public bool GraphDamage
+    {
+        get => !_graphHeal;
+        set { if (value) GraphHeal = false; }
+    }
+
+    public string GraphUnit => _graphHeal ? " HPS" : " DPS";
+    public IReadOnlyList<ChartSeries> GraphSeries { get => _graphSeries; private set => Set(ref _graphSeries, value); }
+    /// <summary>Joueurs sans courbe (palette pleine) : ils restent dans le tableau.</summary>
+    public string GraphNote { get => _graphNote; private set => Set(ref _graphNote, value); }
 
     public int SpellCount => _catalog.Count;
 
@@ -192,6 +246,8 @@ public sealed class DetailViewModel : ObservableObject
             _rowsByName.Remove(gone);
         }
 
+        UpdateGraph();
+
         // Sélection : on garde le joueur choisi, sinon le joueur local, sinon le premier.
         if (_selectedRow is null || !_rowsByName.ContainsKey(_selectedRow.Name))
             SelectedRow = Rows.FirstOrDefault(r => r.IsLocal) ?? Rows.FirstOrDefault();
@@ -238,6 +294,54 @@ public sealed class DetailViewModel : ObservableObject
         while (Spells.Count > spells.Count) Spells.RemoveAt(Spells.Count - 1);
         HasNoSpells = spells.Count == 0;
     }
+
+    /// <summary>
+    /// Une courbe lissée (5 s) par joueur ayant fait des dégâts (ou des soins), couleur fixe par joueur :
+    /// joueur local d'abord, puis par total décroissant pour attribuer les couleurs aux nouveaux venus.
+    /// </summary>
+    private void UpdateGraph()
+    {
+        if (!_showGraph) return;
+        var heal = _graphHeal;
+        var players = _fight.Players
+            .Where(p => (heal ? p.Heal : p.Damage) > 0)
+            .OrderByDescending(p => p.IsLocal)
+            .ThenByDescending(p => heal ? p.Heal : p.Damage)
+            .ToList();
+        var slots = _slots.Assign(players.Select(p => p.Name));
+        var drawn = players.Where(p => slots[p.Name] is not null).ToList();
+        var missing = players.Count - drawn.Count;
+        GraphNote = missing > 0 ? $"+{missing} joueur{(missing > 1 ? "s" : "")} sans courbe (8 au plus) : voir le tableau" : "";
+
+        // Légende : reconstruite si la liste change, sinon seuls les totaux bougent.
+        if (!Legend.Select(l => l.Name).SequenceEqual(drawn.Select(p => p.Name)))
+        {
+            Legend.Clear();
+            foreach (var p in drawn)
+                Legend.Add(new LegendItemViewModel(p.Name, SeriesBrush(slots[p.Name]!.Value), p.IsLocal, ToggleSeries)
+                {
+                    IsVisible = !_hiddenSeries.Contains(p.Name),
+                });
+        }
+        foreach (var (item, p) in Legend.Zip(drawn))
+            item.Total = MeterFormat.Compact(heal ? p.Hps : p.Dps) + (heal ? " HPS" : " DPS");
+
+        GraphSeries = drawn
+            .Where(p => !_hiddenSeries.Contains(p.Name))
+            .Select(p => new ChartSeries(p.Name, MeterFormat.Smooth(heal ? p.HealPerSecond : p.DamagePerSecond),
+                SeriesBrush(slots[p.Name]!.Value), p.IsLocal))
+            .ToArray();
+    }
+
+    private void ToggleSeries(LegendItemViewModel item)
+    {
+        if (item.IsVisible) _hiddenSeries.Remove(item.Name);
+        else _hiddenSeries.Add(item.Name);
+        UpdateGraph();
+    }
+
+    private static Brush SeriesBrush(int slot) =>
+        Application.Current?.TryFindResource($"Series{slot + 1}") as Brush ?? Brushes.Gray;
 
     private static double[] Sum(IEnumerable<IReadOnlyList<double>> series)
     {

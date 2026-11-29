@@ -11,7 +11,7 @@
     <AssemblyName>LiliumDpsMeter</AssemblyName>
     <RootNamespace>AlbionDpsMeter.App</RootNamespace>
     <Product>Lilium DPS Meter</Product>
-    <Version>0.2.0</Version>
+    <Version>0.2.1</Version>
     <ApplicationIcon>Themes\lilium.ico</ApplicationIcon>
   </PropertyGroup>
 

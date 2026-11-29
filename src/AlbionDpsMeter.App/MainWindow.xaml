@@ -252,12 +252,20 @@
                   <Run Text="·" Foreground="{StaticResource TextFaint}" />
                   <Run Text="{Binding Detail.PartyInfo, Mode=OneWay}" FontSize="11" Foreground="{StaticResource TextFaint}" />
                 </TextBlock>
-                <Border Grid.Column="1" Background="{StaticResource Bg2}" BorderBrush="{StaticResource BorderSoft}" BorderThickness="1" CornerRadius="9" Padding="2">
+                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                <Border Background="{StaticResource Bg2}" BorderBrush="{StaticResource BorderSoft}" BorderThickness="1" CornerRadius="9" Padding="2" Margin="0,0,8,0">
+                  <StackPanel Orientation="Horizontal">
+                    <RadioButton Style="{StaticResource SegmentButton}" GroupName="ViewMode" Content="Tableau" IsChecked="{Binding Detail.ShowTable}" />
+                    <RadioButton Style="{StaticResource SegmentButton}" GroupName="ViewMode" Content="Graphique" IsChecked="{Binding Detail.ShowGraph}" />
+                  </StackPanel>
+                </Border>
+                <Border Background="{StaticResource Bg2}" BorderBrush="{StaticResource BorderSoft}" BorderThickness="1" CornerRadius="9" Padding="2">
                   <StackPanel Orientation="Horizontal">
                     <RadioButton Style="{StaticResource SegmentButton}" GroupName="PartyFilter" Content="Mon groupe" IsChecked="{Binding PartyOnly}" />
                     <RadioButton Style="{StaticResource SegmentButton}" GroupName="PartyFilter" Content="Tous" IsChecked="{Binding ShowEveryone}" />
                   </StackPanel>
                 </Border>
+                </StackPanel>
               </Grid>
               <Border DockPanel.Dock="Top" Margin="6,0,2,6" Padding="10,6" CornerRadius="8" Background="{StaticResource LilacSoft}"
                       Visibility="{Binding Detail.PartyMissing, Converter={StaticResource BoolToVisibility}}">
@@ -265,7 +273,66 @@
                            Text="Groupe pas encore signalé par le jeu : les autres joueurs sont masqués. Passe sur « Tous » puis clic droit sur un joueur → « Ajouter à mon groupe », ou change de zone pour que le jeu renvoie le groupe." />
               </Border>
             <Grid>
+              <!-- Vue graphique : une courbe par joueur, superposées -->
+              <DockPanel Visibility="{Binding Detail.ShowGraph, Converter={StaticResource BoolToVisibility}}" Margin="4,0,4,0">
+                <Grid DockPanel.Dock="Top" Margin="2,0,0,6">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                  </Grid.ColumnDefinitions>
+                  <ItemsControl ItemsSource="{Binding Detail.Legend}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <WrapPanel />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate DataType="{x:Type vm:LegendItemViewModel}">
+                        <Button Command="{Binding ToggleCommand}" Cursor="Hand" Focusable="False" Margin="0,0,6,4"
+                                ToolTip="Cliquer pour masquer ou réafficher la courbe">
+                          <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                              <Border x:Name="chip" Background="{StaticResource Surface2}" CornerRadius="7" Padding="8,3">
+                                <StackPanel Orientation="Horizontal">
+                                  <Border Width="10" Height="10" CornerRadius="2" Background="{Binding Brush}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                  <TextBlock x:Name="name" Text="{Binding Name}" FontSize="11.5" Foreground="{StaticResource Text}" />
+                                  <TextBlock Text="{Binding Total}" FontSize="11" Foreground="{StaticResource TextMuted}" Margin="6,0,0,0" />
+                                </StackPanel>
+                              </Border>
+                              <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                  <Setter TargetName="chip" Property="Background" Value="{StaticResource Surface3}" />
+                                </Trigger>
+                                <DataTrigger Binding="{Binding IsLocal}" Value="True">
+                                  <Setter TargetName="name" Property="FontWeight" Value="Bold" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsVisible}" Value="False">
+                                  <Setter TargetName="chip" Property="Opacity" Value="0.4" />
+                                </DataTrigger>
+                              </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                          </Button.Template>
+                        </Button>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <Border Grid.Column="1" Background="{StaticResource Bg2}" BorderBrush="{StaticResource BorderSoft}" BorderThickness="1" CornerRadius="9" Padding="2" VerticalAlignment="Top">
+                    <StackPanel Orientation="Horizontal">
+                      <RadioButton Style="{StaticResource SegmentButton}" GroupName="GraphMetric" Content="DPS" IsChecked="{Binding Detail.GraphDamage}" />
+                      <RadioButton Style="{StaticResource SegmentButton}" GroupName="GraphMetric" Content="HPS" IsChecked="{Binding Detail.GraphHeal}" />
+                    </StackPanel>
+                  </Border>
+                </Grid>
+                <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource StatLabel}" Margin="2,4,0,0"
+                           Text="{Binding Detail.GraphNote}" />
+                <controls:MultiLineChart Series="{Binding Detail.GraphSeries}" Unit="{Binding Detail.GraphUnit}"
+                                         GridBrush="{StaticResource Border}" TextBrush="{StaticResource TextFaint}"
+                                         StrongTextBrush="{StaticResource Text}" TooltipBrush="{StaticResource Surface2}"
+                                         TooltipBorderBrush="{StaticResource Border}" SurfaceBrush="{StaticResource Surface}"
+                                         FontFamily="{StaticResource UiFont}" />
+              </DockPanel>
               <DataGrid x:Name="PlayersGrid" Style="{StaticResource DetailGrid}" ItemsSource="{Binding Detail.Rows}"
+                        Visibility="{Binding Detail.ShowTable, Converter={StaticResource BoolToVisibility}}"
                         SelectedItem="{Binding Detail.SelectedRow, Mode=TwoWay}" Sorting="PlayersGrid_Sorting">
                 <DataGrid.RowStyle>
                   <Style TargetType="DataGridRow" BasedOn="{StaticResource GridRow}">

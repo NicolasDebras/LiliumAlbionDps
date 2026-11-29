@@ -52,12 +52,15 @@ public sealed class TimelineChart : FrameworkElement
         var grid = new Pen(GridBrush, 1) { DashStyle = DashStyles.Dot };
         grid.Freeze();
 
-        // Lignes horizontales : 0, moitié, sommet.
-        for (var i = 0; i <= 2; i++)
+        // Lignes horizontales à valeurs rondes ; une étiquette sur deux si la courbe est petite.
+        var divisions = MeterFormat.AxisDivisions(top);
+        for (var i = 0; i <= divisions; i++)
         {
-            var y = Math.Round(plot.Bottom - plot.Height * i / 2) + 0.5;
+            var y = Math.Round(plot.Bottom - plot.Height * i / divisions) + 0.5;
             dc.DrawLine(grid, new Point(plot.Left, y), new Point(plot.Right, y));
-            DrawText(dc, top == 0 && i > 0 ? "" : MeterFormat.Compact(top * i / 2), new Point(plot.Left - 6, y), alignRight: true);
+            var labelled = i == 0 || i == divisions || plot.Height / divisions >= 22;
+            if (labelled && (top > 0 || i == 0))
+                DrawText(dc, MeterFormat.Compact(top * i / divisions), new Point(plot.Left - 6, y), alignRight: true);
         }
 
         // Axe du temps : début, milieu, fin.

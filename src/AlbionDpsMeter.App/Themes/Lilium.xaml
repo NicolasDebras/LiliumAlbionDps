@@ -35,6 +35,20 @@
   <!-- variable CSS series-1-wash : rgba(160, 122, 242, 0.12) -->
   <SolidColorBrush x:Key="Series1Wash" Color="#1FA07AF2" />
 
+  <!--
+    Courbes par joueur du graphique superposé (propre au meter : le site n'a que deux séries).
+    Palette catégorielle dans cet ordre fixe, validée sur le fond Surface (#15131C) : contraste 3:1,
+    séparation daltonisme et vision normale entre voisines. Ne pas réordonner sans revalider.
+  -->
+  <SolidColorBrush x:Key="Series1" Color="#338CED" />
+  <SolidColorBrush x:Key="Series2" Color="#E76624" />
+  <SolidColorBrush x:Key="Series3" Color="#00A888" />
+  <SolidColorBrush x:Key="Series4" Color="#D28E05" />
+  <SolidColorBrush x:Key="Series5" Color="#E24D8B" />
+  <SolidColorBrush x:Key="Series6" Color="#0AAC23" />
+  <SolidColorBrush x:Key="Series7" Color="#9887EF" />
+  <SolidColorBrush x:Key="Series8" Color="#EB6263" />
+
   <!-- variable CSS gradient : 135deg, #d9bcff 0 %, #a77bf3 55 %, #7254bd 100 % -->
   <LinearGradientBrush x:Key="Gradient" StartPoint="0,0" EndPoint="1,1">
     <GradientStop Color="#D9BCFF" Offset="0" />
