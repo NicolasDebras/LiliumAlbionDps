@@ -26,8 +26,9 @@ jobs:
       - name: Version
         shell: pwsh
         run: |
-          $version = if ("${{ github.ref }}" -like "refs/tags/v*") { "${{ github.ref_name }}".TrimStart("v") } else { "" }
-          "VERSION_ARG=$(if ($version) { "-p:Version=$version" } else { "" })" >> $env:GITHUB_ENV
+          $arg = ''
+          if ('${{ github.ref }}' -like 'refs/tags/v*') { $arg = '-p:Version=' + '${{ github.ref_name }}'.TrimStart('v') }
+          Add-Content -Path $env:GITHUB_ENV -Value "VERSION_ARG=$arg"
 
       - name: Publication (exe autonome win-x64)
         run: >
