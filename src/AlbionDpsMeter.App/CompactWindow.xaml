@@ -84,6 +84,9 @@
         <StackPanel Grid.Column="1" Orientation="Horizontal">
           <Button Style="{StaticResource IconButton}" Content="&#xE72C;" ToolTip="Nouveau combat" Command="{Binding ResetCommand}" />
           <Button Style="{StaticResource IconButton}" Content="&#xE8C8;" ToolTip="Copier le résumé (Discord)" Command="{Binding CopyCommand}" />
+          <Button Style="{StaticResource IconButton}" Content="&#xE896;" Foreground="{StaticResource Lilac}" ToolTip="{Binding UpdateText}"
+                  Command="{Binding InstallUpdateCommand}"
+                  Visibility="{Binding UpdateAvailable, Converter={StaticResource BoolToVisibility}}" />
           <Button Style="{StaticResource IconButton}" Content="&#xE740;" ToolTip="Page principale (détails, sorts, historique)" Command="{Binding ShowMainCommand}" />
           <Button x:Name="PinButton" Style="{StaticResource IconButton}" Content="&#xE718;" ToolTip="Toujours au premier plan" Click="Pin_Click" />
           <Button x:Name="MenuButton" Style="{StaticResource IconButton}" Content="&#xE713;" ToolTip="Options" Click="Menu_Click">
@@ -99,6 +102,8 @@
                 <Separator />
                 <MenuItem Header="Mode diagnostic (journal des événements)" IsCheckable="True" IsChecked="{Binding Diagnostic}" />
                 <MenuItem Header="Ouvrir le dossier des réglages" Command="{Binding OpenFolderCommand}" />
+                <Separator />
+                <MenuItem Header="Vérifier les mises à jour au démarrage" IsCheckable="True" IsChecked="{Binding CheckUpdatesAtStartup}" />
               </ContextMenu>
             </Button.ContextMenu>
           </Button>

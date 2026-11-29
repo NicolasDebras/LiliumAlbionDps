@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Windows;
 using AlbionDpsMeter.App.Services;
 using AlbionDpsMeter.App.ViewModels;
@@ -34,6 +35,7 @@ public partial class App : Application
         _compact.Closed += (_, _) => Shutdown();
 
         _viewModel.PropertyChanged += OnViewModelChanged;
+        _viewModel.RestartRequested += Restart;
         ShowMode();
         _viewModel.Start();
     }
@@ -58,6 +60,19 @@ public partial class App : Application
         show.Show();
         if (show.WindowState == WindowState.Minimized) show.WindowState = WindowState.Normal;
         show.Activate();
+    }
+
+    /// <summary>Après une mise à jour : réglages sauvegardés d'abord, pour que la nouvelle version les retrouve.</summary>
+    private void Restart()
+    {
+        SavePlacements();
+        _settings?.Save();
+        if (Environment.ProcessPath is { } exe)
+        {
+            try { Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true }); }
+            catch (Exception ex) { AppPaths.LogError(ex); }
+        }
+        Shutdown();
     }
 
     private void SavePlacements()

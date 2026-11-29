@@ -44,7 +44,7 @@ public sealed class SpellRowViewModel : ObservableObject
         Max = MeterFormat.Compact(heal ? spell.MaxHeal : spell.MaxHit);
         Tooltip = catalog.Find(spell.SpellIndex) is { } entry
             ? $"{entry.Fr}\n{entry.En} · {entry.Id} · #{entry.Index}"
-            : spell.SpellIndex < 0 ? "Le jeu n'a pas transmis le sort" : $"Sort #{spell.SpellIndex} absent de spells.json";
+            : spell.SpellIndex < 0 ? "Attaque automatique : le jeu n'envoie pas de sort pour ces coups" : $"Sort #{spell.SpellIndex} absent de spells.json";
         Bar = new GridLength(fraction, GridUnitType.Star);
         Rest = new GridLength(1 - fraction, GridUnitType.Star);
     }

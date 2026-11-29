@@ -22,10 +22,18 @@ jobs:
       - name: Tests
         run: dotnet test tests/AlbionDpsMeter.Core.Tests -c Release
 
+      # Sur un tag vX.Y.Z, la version de l'exe vient du tag : c'est elle que la mise à jour automatique compare.
+      - name: Version
+        shell: pwsh
+        run: |
+          $version = if ("${{ github.ref }}" -like "refs/tags/v*") { "${{ github.ref_name }}".TrimStart("v") } else { "" }
+          "VERSION_ARG=$(if ($version) { "-p:Version=$version" } else { "" })" >> $env:GITHUB_ENV
+
       - name: Publication (exe autonome win-x64)
         run: >
           dotnet publish src/AlbionDpsMeter.App -c Release -r win-x64 --self-contained true
           -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
+          ${{ env.VERSION_ARG }}
           -o publish
 
       - uses: actions/upload-artifact@v4
@@ -40,4 +48,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           Compress-Archive -Path publish/* -DestinationPath LiliumDpsMeter-win-x64.zip
-          gh release create "${{ github.ref_name }}" LiliumDpsMeter-win-x64.zip --generate-notes
+          # Empreinte vérifiée par l'appli avant d'installer une mise à jour.
+          $hash = (Get-FileHash LiliumDpsMeter-win-x64.zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  LiliumDpsMeter-win-x64.zip" | Out-File -Encoding ascii -NoNewline LiliumDpsMeter-win-x64.zip.sha256
+          gh release create "${{ github.ref_name }}" LiliumDpsMeter-win-x64.zip LiliumDpsMeter-win-x64.zip.sha256 --generate-notes

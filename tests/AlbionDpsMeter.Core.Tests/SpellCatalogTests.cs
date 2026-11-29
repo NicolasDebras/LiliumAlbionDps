@@ -56,7 +56,7 @@ public class SpellCatalogTests
         var catalog = new SpellCatalog(new[] { new SpellEntry(5, "FIREBALL", "Boule de feu", "Fireball") });
         Assert.Equal("Boule de feu", catalog.Name(5));
         Assert.Equal("Sort #6", catalog.Name(6));
-        Assert.Equal("Inconnu", catalog.Name(DamageMeter.UnknownSpell));
+        Assert.Equal("Attaque auto", catalog.Name(DamageMeter.UnknownSpell));
     }
 
     [Fact]

@@ -26,9 +26,9 @@ public sealed class SpellCatalog
 
     public SpellEntry? Find(int index) => _byIndex.GetValueOrDefault(index);
 
-    /// <summary>Nom français, « Sort #n » si inconnu, « Inconnu » si le jeu n'a pas transmis de sort (index négatif).</summary>
+    /// <summary>Nom français, « Sort #n » si inconnu, « Attaque auto » si le jeu n'envoie pas de sort (index négatif : attaques automatiques).</summary>
     public string Name(int index) =>
-        index < 0 ? "Inconnu" : Find(index)?.Fr is { Length: > 0 } fr ? fr : $"Sort #{index}";
+        index < 0 ? "Attaque auto" : Find(index)?.Fr is { Length: > 0 } fr ? fr : $"Sort #{index}";
 
     public static SpellCatalog FromJson(string json) =>
         new(JsonSerializer.Deserialize<List<SpellEntry>>(json, Json) ?? new List<SpellEntry>());

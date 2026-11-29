@@ -13,6 +13,7 @@
 
   <Window.Resources>
     <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+    <vm:InverseBooleanConverter x:Key="Not" />
 
     <!-- Ligne de la répartition par sort : barre proportionnelle + chiffres. -->
     <DataTemplate x:Key="SpellTemplate" DataType="{x:Type vm:SpellRowViewModel}">
@@ -66,6 +67,7 @@
       <Grid.RowDefinitions>
         <RowDefinition Height="Auto" />
         <RowDefinition Height="Auto" />
+        <RowDefinition Height="Auto" />
         <RowDefinition Height="*" />
         <RowDefinition Height="Auto" />
       </Grid.RowDefinitions>
@@ -92,6 +94,9 @@
                 <Separator />
                 <MenuItem Header="Mode diagnostic (journal des événements)" IsCheckable="True" IsChecked="{Binding Diagnostic}" />
                 <MenuItem Header="Ouvrir le dossier des réglages" Command="{Binding OpenFolderCommand}" />
+                <Separator />
+                <MenuItem Header="Vérifier les mises à jour au démarrage" IsCheckable="True" IsChecked="{Binding CheckUpdatesAtStartup}" />
+                <MenuItem Header="Rechercher une mise à jour maintenant" Command="{Binding CheckUpdateCommand}" />
               </ContextMenu>
             </Button.ContextMenu>
           </Button>
@@ -103,8 +108,32 @@
         </StackPanel>
       </Grid>
 
+      <!-- Bandeau de mise à jour -->
+      <Border Grid.Row="1" Margin="16,0,16,10" Padding="12,6" CornerRadius="{StaticResource RadiusSm}"
+              Background="{StaticResource LilacSoft}" BorderBrush="{StaticResource LilacDeep}" BorderThickness="1"
+              Visibility="{Binding ShowUpdateBanner, Converter={StaticResource BoolToVisibility}}">
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <TextBlock Text="&#xE896;" FontFamily="{StaticResource IconFont}" FontSize="13" Foreground="{StaticResource Lilac}"
+                     VerticalAlignment="Center" Margin="0,0,10,0" />
+          <TextBlock Grid.Column="1" Text="{Binding UpdateText}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+          <StackPanel Grid.Column="2" Orientation="Horizontal">
+            <Button Style="{StaticResource LinkButton}" Content="Voir les nouveautés" Command="{Binding OpenReleaseCommand}"
+                    Visibility="{Binding UpdateAvailable, Converter={StaticResource BoolToVisibility}}" />
+            <Button Style="{StaticResource AccentButton}" Content="Mettre à jour" Margin="6,0,4,0" Command="{Binding InstallUpdateCommand}"
+                    IsEnabled="{Binding UpdateBusy, Converter={StaticResource Not}}"
+                    Visibility="{Binding UpdateAvailable, Converter={StaticResource BoolToVisibility}}" />
+            <Button Style="{StaticResource IconButton}" Content="&#xE711;" ToolTip="Masquer" Command="{Binding DismissUpdateCommand}" />
+          </StackPanel>
+        </Grid>
+      </Border>
+
       <!-- Chiffres clés du combat affiché + fame -->
-      <Grid Grid.Row="1" Margin="16,0,16,12">
+      <Grid Grid.Row="2" Margin="16,0,16,12">
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="*" />
           <ColumnDefinition Width="*" />
@@ -163,7 +192,7 @@
       </Grid>
 
       <!-- Contenu : combats à gauche, tableau + sorts + courbe à droite -->
-      <Grid Grid.Row="2" Margin="16,0,16,10">
+      <Grid Grid.Row="3" Margin="16,0,16,10">
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="210" />
           <ColumnDefinition Width="*" />
@@ -317,7 +346,7 @@
       </Grid>
 
       <!-- Statut -->
-      <Border Grid.Row="3" BorderBrush="{StaticResource BorderSoft}" BorderThickness="0,1,0,0" Padding="16,7,28,9">
+      <Border Grid.Row="4" BorderBrush="{StaticResource BorderSoft}" BorderThickness="0,1,0,0" Padding="16,7,28,9">
         <StackPanel Orientation="Horizontal">
           <Ellipse Width="6" Height="6" VerticalAlignment="Center" Margin="0,0,6,0">
             <Ellipse.Style>
@@ -335,7 +364,8 @@
           <TextBlock FontSize="10.5" Foreground="{StaticResource TextFaint}" Margin="10,0,0,0">
             <Run Text="·" />
             <Run Text="{Binding Detail.SpellCount, Mode=OneWay}" />
-            <Run Text="sorts connus" />
+            <Run Text="sorts connus ·" />
+            <Run Text="{Binding VersionText, Mode=OneWay}" />
           </TextBlock>
         </StackPanel>
       </Border>

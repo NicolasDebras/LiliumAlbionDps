@@ -7,6 +7,7 @@ using AlbionDpsMeter.App.Services;
 using AlbionDpsMeter.Capture;
 using AlbionDpsMeter.Core.Albion;
 using AlbionDpsMeter.Core.Meter;
+using AlbionDpsMeter.Core.Update;
 
 namespace AlbionDpsMeter.App.ViewModels;
 
@@ -27,6 +28,12 @@ public sealed class MeterViewModel : ObservableObject, IDisposable
     private string _fame = "";
     private int _tick;
 
+    private readonly Updater _updater = new();
+    private ReleaseInfo? _release;
+    private string _updateText = "";
+    private bool _updateBusy;
+    private bool _updateDismissed;
+
     public MeterViewModel(AppSettings settings)
     {
         _settings = settings;
@@ -43,6 +50,14 @@ public sealed class MeterViewModel : ObservableObject, IDisposable
         OpenFolderCommand = new RelayCommand(() => Process.Start(new ProcessStartInfo(AppPaths.Folder) { UseShellExecute = true }));
         ShowCompactCommand = new RelayCommand(() => IsCompact = true);
         ShowMainCommand = new RelayCommand(() => IsCompact = false);
+        InstallUpdateCommand = new RelayCommand(() => _ = InstallUpdateAsync());
+        OpenReleaseCommand = new RelayCommand(OpenRelease);
+        CheckUpdateCommand = new RelayCommand(() => _ = CheckUpdateAsync(manual: true));
+        DismissUpdateCommand = new RelayCommand(() =>
+        {
+            _updateDismissed = true;
+            Raise(nameof(ShowUpdateBanner));
+        });
 
         _timer = new DispatcherTimer(TimeSpan.FromMilliseconds(250), DispatcherPriority.Background, (_, _) => Tick(), Dispatcher.CurrentDispatcher);
     }
@@ -57,6 +72,35 @@ public sealed class MeterViewModel : ObservableObject, IDisposable
     public ICommand OpenFolderCommand { get; }
     public ICommand ShowCompactCommand { get; }
     public ICommand ShowMainCommand { get; }
+    public ICommand InstallUpdateCommand { get; }
+    public ICommand OpenReleaseCommand { get; }
+    public ICommand CheckUpdateCommand { get; }
+    public ICommand DismissUpdateCommand { get; }
+
+    /// <summary>La mise à jour est installée : l'appli doit sauvegarder ses réglages et relancer l'exe.</summary>
+    public event Action? RestartRequested;
+
+    public string VersionText { get; } = $"v{Updater.Current.ToString(3)}";
+
+    /// <summary>Une Release plus récente existe (bandeau de la page principale, bouton du mode compact).</summary>
+    public bool UpdateAvailable => _release is not null;
+    /// <summary>Faux en développement : le bouton ouvre alors la page de la Release.</summary>
+    public bool CanInstallUpdate => Updater.CanSelfUpdate;
+    public string UpdateText
+    {
+        get => _updateText;
+        private set { if (Set(ref _updateText, value)) Raise(nameof(ShowUpdateBanner)); }
+    }
+
+    /// <summary>Bandeau de la page principale : mise à jour disponible ou résultat d'une recherche manuelle.</summary>
+    public bool ShowUpdateBanner => !_updateDismissed && (UpdateAvailable || UpdateText.Length > 0);
+    public bool UpdateBusy { get => _updateBusy; private set => Set(ref _updateBusy, value); }
+
+    public bool CheckUpdatesAtStartup
+    {
+        get => _settings.CheckUpdates;
+        set { _settings.CheckUpdates = value; Raise(); }
+    }
 
     /// <summary>Mode compact (overlay en jeu) ou page principale ; l'appli affiche la fenêtre correspondante.</summary>
     public bool IsCompact
@@ -167,6 +211,75 @@ public sealed class MeterViewModel : ObservableObject, IDisposable
 
         Refresh();
         _timer.Start();
+
+        Updater.CleanupPreviousUpdate();
+        if (_settings.CheckUpdates) _ = CheckUpdateAsync(manual: false);
+    }
+
+    /// <summary>Recherche une Release plus récente ; silencieuse au démarrage (pas de réseau = pas de message).</summary>
+    private async Task CheckUpdateAsync(bool manual)
+    {
+        if (UpdateBusy) return;
+        UpdateBusy = true;
+        if (manual)
+        {
+            _updateDismissed = false;
+            UpdateText = "Recherche d'une mise à jour…";
+        }
+        try
+        {
+            _release = await _updater.CheckAsync();
+            Raise(nameof(UpdateAvailable));
+            Raise(nameof(ShowUpdateBanner));
+            UpdateText = _release is { } r
+                ? $"Version {r.Version.ToString(3)} disponible (vous avez {VersionText})"
+                : manual ? $"Vous avez la dernière version ({VersionText})" : "";
+        }
+        catch (Exception ex)
+        {
+            AppPaths.LogError(ex);
+            if (manual) UpdateText = "Impossible de joindre GitHub pour vérifier les mises à jour";
+        }
+        finally
+        {
+            UpdateBusy = false;
+        }
+    }
+
+    private async Task InstallUpdateAsync()
+    {
+        if (_release is not { } release || UpdateBusy) return;
+        if (!Updater.CanSelfUpdate)
+        {
+            OpenRelease();
+            return;
+        }
+
+        UpdateBusy = true;
+        try
+        {
+            await _updater.InstallAsync(release, new Progress<string>(text => UpdateText = text));
+            UpdateText = "Redémarrage…";
+            RestartRequested?.Invoke();
+        }
+        catch (Exception ex)
+        {
+            AppPaths.LogError(ex);
+            UpdateText = ex is UnauthorizedAccessException
+                ? "Dossier protégé en écriture : téléchargez la mise à jour à la main (Voir la version)"
+                : $"Échec de la mise à jour : {ex.Message}";
+        }
+        finally
+        {
+            UpdateBusy = false;
+        }
+    }
+
+    private void OpenRelease()
+    {
+        var url = _release?.PageUrl is { Length: > 0 } page ? page : "https://github.com/NicolasDebras/LiliumAlbionDps/releases";
+        try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
+        catch (Exception ex) { AppPaths.LogError(ex); }
     }
 
     private void SetSort(MeterSort sort)
@@ -251,6 +364,7 @@ public sealed class MeterViewModel : ObservableObject, IDisposable
         _timer.Stop();
         _capture?.Dispose();
         _diagnostic.Dispose();
+        _updater.Dispose();
         _settings.Save();
     }
 }

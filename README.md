@@ -12,7 +12,8 @@ DPS meter pour **Albion Online** (client lourd Windows, WPF / .NET 8) au thème 
 
 Le meter **écoute passivement** le trafic UDP du jeu (protocole Photon, ports 5055/5056) avec Npcap,
 comme les outils de stats tolérés par Sandbox Interactive. Il ne lit pas la mémoire du jeu,
-n'injecte rien, ne modifie rien et n'envoie rien.
+n'injecte rien, ne modifie rien et n'envoie aucune donnée de jeu. Sa seule requête réseau : la recherche
+d'une nouvelle version sur les Releases GitHub au démarrage (désactivable, voir « Mises à jour »).
 
 - `HealthUpdate` / `HealthUpdates` : variation de vie d'une cible et auteur. Négative : dégâts, positive : soin.
   Le paramètre « sort » donne l'index du sort dans `spells.xml` du jeu : il sert à la répartition par sort.
@@ -51,6 +52,17 @@ avec le bouton ⟲ de la tuile fame (elle n'est pas effacée par « Nouveau comb
 Pour déplacer une fenêtre, glisser sa barre de titre. Pour la redimensionner, tirer le coin inférieur droit.
 Les réglages vont dans `%APPDATA%\LiliumDpsMeter\` (`settings.json`, `albion-codes.json`, `errors.log`).
 
+## Mises à jour
+
+Au démarrage, le meter demande à GitHub la dernière Release du dépôt. Si elle est plus récente, un bandeau
+le signale sur la page principale (et une icône ⬇ en mode compact). **Mettre à jour** télécharge le zip,
+vérifie son empreinte SHA-256 (publiée avec la Release), remplace l'exe et redémarre l'appli ; l'ancien exe,
+mis de côté en `.old`, est supprimé au lancement suivant. Si le dossier de l'exe est protégé en écriture,
+le bandeau propose de télécharger la version à la main.
+
+⚙ → « Vérifier les mises à jour au démarrage » coupe cette requête ; « Rechercher une mise à jour maintenant »
+la lance à la demande. L'exe n'a pas besoin de .NET installé (publication autonome) ; seul **Npcap** est requis.
+
 ## Après un patch du jeu : `albion-codes.json`
 
 Albion renumérote parfois ses codes d'événements. Ils ne sont pas compilés en dur : ils vivent dans
@@ -67,7 +79,7 @@ Si le meter n'affiche plus rien :
 Mêmes vérifications pour :
 
 - **Sorts** (`HealthUpdate.SpellIndex`, 7 par défaut) : lancer 2 ou 3 sorts connus sur un mannequin ; la page principale
-  doit afficher leurs noms. Un sort affiché « Sort #n » est absent du catalogue, « Inconnu » = le jeu n'a pas envoyé de sort.
+  doit afficher leurs noms. Un sort affiché « Sort #n » est absent du catalogue, « Attaque auto » = coups sans sort (attaques automatiques).
 - **Fame** (`UpdateFameEvent`, 82 par défaut, et `Fame` : `FameGained`, `TotalFame`, `Scale` = 10000 car le jeu envoie
   la fame en virgule fixe) : tuer un mob et comparer avec le gain affiché en jeu.
 
@@ -100,4 +112,6 @@ dotnet run --project src/AlbionDpsMeter.App   # Windows uniquement
 | `tests/AlbionDpsMeter.Core.Tests` | xUnit : vrais paquets Photon fabriqués octet par octet (`PhotonBuilder`) |
 
 La CI (`.github/workflows/ci.yml`, Windows) lance les tests et publie un exe autonome win-x64.
-Pour une release, pousser un tag `vX.Y.Z` : la CI crée la Release GitHub avec le zip.
+Pour une release, pousser un tag `vX.Y.Z` : la CI publie l'exe **avec la version du tag** (c'est elle que la mise
+à jour compare) et crée la Release GitHub avec le zip et son empreinte `.sha256`. Sans `.sha256`, l'appli refuse
+d'installer. Pour tester une mise à jour en local : `LILIUM_UPDATE_URL` = URL d'un JSON au format de l'API GitHub.

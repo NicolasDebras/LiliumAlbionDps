@@ -30,6 +30,8 @@ public sealed class AppSettings
     /// <summary>Secondes sans combat avant un nouveau combat automatique ; 0 = désactivé.</summary>
     public int AutoResetSeconds { get; set; }
     public bool Diagnostic { get; set; }
+    /// <summary>Recherche une nouvelle Release GitHub au démarrage (seule requête réseau de l'appli).</summary>
+    public bool CheckUpdates { get; set; } = true;
 
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
 
