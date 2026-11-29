@@ -15,6 +15,7 @@ n'injecte rien, ne modifie rien et n'envoie rien.
 - Réponse `Join` (changement de zone) : identifie le joueur local, mis en avant dans le classement.
 
 Seuls les auteurs connus comme **joueurs** sont comptés : les mobs ne figurent pas au classement.
+Un soin compte quelle que soit la cible (allié, mannequin de soin…) ; les dégâts qu'un joueur s'inflige lui-même ne comptent pas.
 Les stats suivent le **nom** du joueur, pas son id, qui change à chaque zone.
 
 ## Installation

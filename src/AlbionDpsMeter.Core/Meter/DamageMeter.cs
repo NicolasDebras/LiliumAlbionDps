@@ -47,8 +47,7 @@ public sealed class DamageMeter
         lock (_lock)
         {
             if (!_players.TryGetValue(causerId, out var causer)) return;
-            // Soin reçu par un non-joueur (mob qui régénère grâce à un joueur ?) : on ne compte que les soins sur joueurs.
-            if (healthChange > 0 && !_players.ContainsKey(targetId)) return;
+            // Un soin compte quelle que soit la cible : alliés hors de vue du meter, mannequins de soin…
             // Dégâts d'un joueur sur lui-même (sacrifice de vie…) : pas des dégâts infligés.
             if (healthChange < 0 && targetId == causerId) return;
 

@@ -77,10 +77,14 @@ public class DamageMeterTests
     }
 
     [Fact]
-    public void Heal_on_non_player_and_self_damage_are_ignored()
+    public void Heal_on_non_player_counts_but_self_damage_and_zero_are_ignored()
     {
         var meter = WithParty();
-        meter.RecordHealthChange(100, 1, 500, T0);
+        meter.RecordHealthChange(100, 1, 500, T0); // mannequin de soin : compté
+        Assert.Equal(500, Assert.Single(meter.Snapshot(MeterSort.Heal).Players).Heal);
+        meter.Reset();
+
+        meter.RecordHealthChange(100, 999, 500, T0); // soigneur inconnu (mob) : ignoré
         meter.RecordHealthChange(1, 1, -200, T0);
         meter.RecordHealthChange(100, 1, 0, T0);
         meter.RecordHealthChange(100, 1, double.NaN, T0);
