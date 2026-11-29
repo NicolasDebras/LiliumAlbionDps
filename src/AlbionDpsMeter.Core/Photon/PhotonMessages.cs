@@ -9,6 +9,16 @@ public sealed record PhotonRequest(byte Code, IReadOnlyDictionary<byte, object?>
 /// <summary>Réponse d'opération (serveur → client).</summary>
 public sealed record PhotonResponse(byte Code, short ReturnCode, string? DebugMessage, IReadOnlyDictionary<byte, object?> Parameters);
 
+/// <summary>Format de sérialisation des messages Photon.</summary>
+public enum PhotonProtocol
+{
+    /// <summary>Ancien format, gros-boutiste.</summary>
+    Protocol16,
+
+    /// <summary>Format actuel d'Albion : petit-boutiste, entiers et longueurs compressés.</summary>
+    Protocol18,
+}
+
 /// <summary>Reçoit les messages décodés par <see cref="PhotonPacketParser"/>.</summary>
 public interface IPhotonListener
 {

@@ -26,9 +26,15 @@ public sealed class PhotonPacketParser
     private const int MaxPendingFragments = 64;
 
     private readonly IPhotonListener _listener;
+    private readonly PhotonProtocol _protocol;
     private readonly Dictionary<int, FragmentBuffer> _fragments = new();
 
-    public PhotonPacketParser(IPhotonListener listener) => _listener = listener;
+    /// <param name="protocol">Format de sérialisation des messages : Albion utilise Protocol18.</param>
+    public PhotonPacketParser(IPhotonListener listener, PhotonProtocol protocol = PhotonProtocol.Protocol18)
+    {
+        _listener = listener;
+        _protocol = protocol;
+    }
 
     /// <summary>Nombre de paquets ou messages ignorés car illisibles (diagnostic).</summary>
     public int MalformedCount { get; private set; }
@@ -106,25 +112,37 @@ public sealed class PhotonPacketParser
         var messageType = body[1];
         if ((messageType & MessageEncryptedFlag) != 0) return;
 
+        if (messageType is not (MessageEvent or MessageRequest or MessageResponse)) return;
+
         try
         {
-            var reader = new Protocol16Reader(body[2..]);
-            switch (messageType)
-            {
-                case MessageEvent:
-                    _listener.OnEvent(new PhotonEvent(reader.ReadByte(), reader.ReadParameterTable()));
-                    break;
-                case MessageRequest:
-                    _listener.OnRequest(new PhotonRequest(reader.ReadByte(), reader.ReadParameterTable()));
-                    break;
-                case MessageResponse:
-                    _listener.OnResponse(reader.ReadResponseBody());
-                    break;
-            }
+            if (_protocol == PhotonProtocol.Protocol16) Dispatch16(messageType, new Protocol16Reader(body[2..]));
+            else Dispatch18(messageType, new Protocol18Reader(body[2..]));
         }
         catch (FormatException)
         {
             MalformedCount++;
+        }
+    }
+
+    // Deux copies : les lecteurs sont des ref struct, sans interface commune.
+    private void Dispatch16(byte messageType, Protocol16Reader reader)
+    {
+        switch (messageType)
+        {
+            case MessageEvent: _listener.OnEvent(new PhotonEvent(reader.ReadByte(), reader.ReadParameterTable())); break;
+            case MessageRequest: _listener.OnRequest(new PhotonRequest(reader.ReadByte(), reader.ReadParameterTable())); break;
+            case MessageResponse: _listener.OnResponse(reader.ReadResponseBody()); break;
+        }
+    }
+
+    private void Dispatch18(byte messageType, Protocol18Reader reader)
+    {
+        switch (messageType)
+        {
+            case MessageEvent: _listener.OnEvent(new PhotonEvent(reader.ReadByte(), reader.ReadParameterTable())); break;
+            case MessageRequest: _listener.OnRequest(new PhotonRequest(reader.ReadByte(), reader.ReadParameterTable())); break;
+            case MessageResponse: _listener.OnResponse(reader.ReadResponseBody()); break;
         }
     }
 

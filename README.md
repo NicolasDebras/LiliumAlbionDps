@@ -57,7 +57,7 @@ dotnet run --project src/AlbionDpsMeter.App   # Windows uniquement
 
 | Projet | Rôle |
 |---|---|
-| `src/AlbionDpsMeter.Core` | Pur, sans dépendance : décodage Photon Protocol16 (fragments compris), routage Albion, agrégation, mise en forme |
+| `src/AlbionDpsMeter.Core` | Pur, sans dépendance : décodage Photon Protocol18, le format actuel du jeu (Protocol16 conservé en option), fragments compris, routage Albion, agrégation, mise en forme |
 | `src/AlbionDpsMeter.Capture` | Capture réseau (SharpPcap + PacketDotNet) → parseur |
 | `src/AlbionDpsMeter.App` | Overlay WPF, thème `Themes/Lilium.xaml` (jetons de `lilium-site/frontend/src/styles.scss`) |
 | `tests/AlbionDpsMeter.Core.Tests` | xUnit : vrais paquets Photon fabriqués octet par octet (`PhotonBuilder`) |

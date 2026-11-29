@@ -111,11 +111,11 @@ public class AlbionMessageRouterTests
     public void Full_pipeline_from_udp_bytes()
     {
         var parser = new PhotonPacketParser(_router);
-        parser.ReceivePacket(PhotonBuilder.Packet(PhotonBuilder.Reliable(PhotonBuilder.ResponseMessage(1, new Dictionary<byte, object?>
+        parser.ReceivePacket(PhotonBuilder.Packet(PhotonBuilder.Reliable(Photon18Builder.ResponseMessage(1, new Dictionary<byte, object?>
         {
             [253] = (short)_codes.JoinOperation, [0] = 42L, [2] = "Nico",
         }))));
-        parser.ReceivePacket(PhotonBuilder.Packet(PhotonBuilder.Unreliable(PhotonBuilder.EventMessage(1, new Dictionary<byte, object?>
+        parser.ReceivePacket(PhotonBuilder.Packet(PhotonBuilder.Unreliable(Photon18Builder.EventMessage(1, new Dictionary<byte, object?>
         {
             [252] = (short)_codes.HealthUpdateEvent, [0] = 900L, [2] = -1234f, [6] = 42L,
         }))));

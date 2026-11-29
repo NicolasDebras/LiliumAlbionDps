@@ -3,7 +3,7 @@
 DPS meter Albion Online, client lourd WPF (.NET 8) au thème Lilium. Capture passive (Npcap) : rien d'injecté ni d'envoyé, pas de lecture mémoire.
 
 ## Carte
-- `src/AlbionDpsMeter.Core` — logique pure, sans dépendance : `Photon/` (Protocol16, parseur de paquets + fragments), `Albion/` (`AlbionCodes` = codes JSON modifiables, `AlbionMessageRouter`, `EventDump`), `Meter/` (`DamageMeter` thread-safe, `MeterFormat`)
+- `src/AlbionDpsMeter.Core` — logique pure, sans dépendance : `Photon/` (Protocol18 = format actuel d'Albion, Protocol16 en option ; parseur de paquets + fragments), `Albion/` (`AlbionCodes` = codes JSON modifiables, `AlbionMessageRouter`, `EventDump`), `Meter/` (`DamageMeter` thread-safe, `MeterFormat`)
 - `src/AlbionDpsMeter.Capture` — SharpPcap/PacketDotNet → `PhotonPacketParser`
 - `src/AlbionDpsMeter.App` — WPF (MVVM maison, `ViewModels/`), réglages `%APPDATA%\LiliumDpsMeter`
 - `tests/AlbionDpsMeter.Core.Tests` — xUnit ; `PhotonBuilder` fabrique de vrais paquets
