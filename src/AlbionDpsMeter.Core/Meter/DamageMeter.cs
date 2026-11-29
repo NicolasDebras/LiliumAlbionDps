@@ -1,24 +1,37 @@
 namespace AlbionDpsMeter.Core.Meter;
 
 /// <summary>
-/// Agrège dégâts et soins infligés par les joueurs connus (vus via NewCharacter ou joueur local).
+/// Agrège dégâts et soins infligés par les joueurs connus (vus via NewCharacter ou joueur local),
+/// les dégâts / soins reçus, la répartition par sort, la courbe par seconde et la fame du joueur local.
 /// Les statistiques sont indexées par nom : les ids d'objets changent à chaque zone.
+/// Chaque remise à zéro archive le combat dans <see cref="History"/>.
 /// Thread-safe : la capture écrit, l'interface lit des instantanés.
 /// </summary>
 public sealed class DamageMeter
 {
+    public const int HistorySize = 10;
+    /// <summary>Clé des coups dont le jeu n'a pas transmis le sort.</summary>
+    public const int UnknownSpell = -1;
+    /// <summary>Durée minimale prise en compte pour la fame/heure, pour éviter des valeurs absurdes au début.</summary>
+    private static readonly TimeSpan MinFameWindow = TimeSpan.FromMinutes(1);
+
     private readonly object _lock = new();
     private readonly Dictionary<long, PlayerInfo> _players = new();
-    private readonly Dictionary<string, Totals> _totals = new(StringComparer.Ordinal);
+    private readonly List<FightDetail> _history = new();
+    private Fight _fight = new();
     private long? _localId;
     private string? _localName;
-    private DateTime? _start;
-    private DateTime? _last;
+    private double _sessionFame;
+    private DateTime? _sessionFameStart;
 
     /// <summary>Nouveau combat si aucun dégât/soin depuis ce délai (null = jamais automatique).</summary>
     public TimeSpan? AutoResetAfter { get; set; }
 
     public string? LocalPlayerName { get { lock (_lock) return _localName; } }
+    public long? LocalPlayerId { get { lock (_lock) return _localId; } }
+
+    /// <summary>Combats terminés, le plus récent en tête (au plus <see cref="HistorySize"/>).</summary>
+    public IReadOnlyList<FightDetail> History { get { lock (_lock) return _history.ToArray(); } }
 
     public void SetLocalPlayer(long objectId, string name)
     {
@@ -38,29 +51,95 @@ public sealed class DamageMeter
 
     /// <summary>
     /// Changement de vie de <paramref name="targetId"/> causé par <paramref name="causerId"/> :
-    /// négatif = dégâts, positif = soin. Ignoré si l'auteur n'est pas un joueur connu.
+    /// négatif = dégâts, positif = soin. Compté comme infligé si l'auteur est un joueur connu,
+    /// comme reçu si la cible est un joueur connu.
     /// </summary>
-    public void RecordHealthChange(long targetId, long causerId, double healthChange, DateTime timestamp)
+    public void RecordHealthChange(long targetId, long causerId, double healthChange, DateTime timestamp, int? spellIndex = null)
     {
         if (healthChange == 0 || double.IsNaN(healthChange) || double.IsInfinity(healthChange)) return;
+        // Dégâts d'un joueur sur lui-même (sacrifice de vie…) : ni infligés ni reçus.
+        if (healthChange < 0 && targetId == causerId) return;
 
         lock (_lock)
         {
-            if (!_players.TryGetValue(causerId, out var causer)) return;
+            var causer = _players.GetValueOrDefault(causerId);
+            var target = _players.GetValueOrDefault(targetId);
+            if (causer is null && target is null) return;
+
+            if (AutoResetAfter is { } idle && _fight.Last is { } last && timestamp - last > idle) ResetLocked();
+
+            var fight = _fight;
+            fight.Start ??= timestamp;
+            if (fight.Last is null || timestamp > fight.Last) fight.Last = timestamp;
+            var second = Math.Max(0, (int)(timestamp - fight.Start.Value).TotalSeconds);
+            var amount = Math.Abs(healthChange);
+            var heal = healthChange > 0;
+
             // Un soin compte quelle que soit la cible : alliés hors de vue du meter, mannequins de soin…
-            // Dégâts d'un joueur sur lui-même (sacrifice de vie…) : pas des dégâts infligés.
-            if (healthChange < 0 && targetId == causerId) return;
+            if (causer is not null)
+            {
+                var totals = fight.TotalsFor(causer);
+                var spell = totals.SpellFor(spellIndex ?? UnknownSpell);
+                if (heal)
+                {
+                    totals.Heal += amount;
+                    totals.HealHits++;
+                    totals.MaxHeal = Math.Max(totals.MaxHeal, amount);
+                    spell.Heal += amount;
+                    spell.HealHits++;
+                    spell.MaxHeal = Math.Max(spell.MaxHeal, amount);
+                    Add(totals.HealTimeline, second, amount);
+                }
+                else
+                {
+                    totals.Damage += amount;
+                    totals.Hits++;
+                    totals.MaxHit = Math.Max(totals.MaxHit, amount);
+                    spell.Damage += amount;
+                    spell.Hits++;
+                    spell.MaxHit = Math.Max(spell.MaxHit, amount);
+                    Add(totals.DamageTimeline, second, amount);
+                }
+            }
 
-            if (AutoResetAfter is { } idle && _last is { } last && timestamp - last > idle) ResetLocked();
+            if (target is not null)
+            {
+                var totals = fight.TotalsFor(target);
+                if (heal) totals.HealReceived += amount;
+                else totals.DamageTaken += amount;
+            }
+        }
+    }
 
-            _start ??= timestamp;
-            if (_last is null || timestamp > _last) _last = timestamp;
+    /// <summary>Fame gagnée par le joueur local (combat en cours + session).</summary>
+    public void RecordFame(double gained, DateTime timestamp)
+    {
+        if (gained <= 0 || double.IsNaN(gained) || double.IsInfinity(gained)) return;
+        lock (_lock)
+        {
+            _fight.Fame += gained;
+            _sessionFame += gained;
+            _sessionFameStart ??= timestamp;
+        }
+    }
 
-            if (!_totals.TryGetValue(causer.Name, out var totals))
-                _totals[causer.Name] = totals = new Totals();
-            totals.Guild = causer.Guild ?? totals.Guild;
-            if (healthChange < 0) totals.Damage += -healthChange;
-            else totals.Heal += healthChange;
+    public FameStats Fame(DateTime now)
+    {
+        lock (_lock)
+        {
+            var window = _sessionFameStart is { } start ? now - start : TimeSpan.Zero;
+            if (window < MinFameWindow) window = MinFameWindow;
+            var perHour = _sessionFame > 0 ? _sessionFame / window.TotalHours : 0;
+            return new FameStats(_sessionFame, perHour, _fight.Fame);
+        }
+    }
+
+    public void ResetSessionFame()
+    {
+        lock (_lock)
+        {
+            _sessionFame = 0;
+            _sessionFameStart = null;
         }
     }
 
@@ -71,9 +150,13 @@ public sealed class DamageMeter
 
     private void ResetLocked()
     {
-        _totals.Clear();
-        _start = null;
-        _last = null;
+        var detail = BuildDetail(_fight);
+        if (!detail.IsEmpty)
+        {
+            _history.Insert(0, detail);
+            if (_history.Count > HistorySize) _history.RemoveAt(_history.Count - 1);
+        }
+        _fight = new Fight();
     }
 
     /// <summary>Durée du combat : du premier au dernier événement, au moins 1 s pour éviter des DPS absurdes.</summary>
@@ -81,12 +164,13 @@ public sealed class DamageMeter
     {
         lock (_lock)
         {
-            if (_start is null || _last is null) return MeterSnapshot.Empty;
+            var fight = _fight;
+            if (fight.Start is null || fight.Last is null) return MeterSnapshot.Empty;
 
-            var duration = _last.Value - _start.Value;
+            var duration = fight.Last.Value - fight.Start.Value;
             var seconds = Math.Max(1.0, duration.TotalSeconds);
 
-            var rows = _totals
+            var rows = fight.Totals
                 .Where(kv => !onlyLocalPlayer || kv.Key == _localName)
                 .ToList();
             var totalDamage = rows.Sum(kv => kv.Value.Damage);
@@ -112,12 +196,120 @@ public sealed class DamageMeter
         }
     }
 
+    /// <summary>Instantané détaillé du combat en cours (tous les joueurs, sorts, courbes).</summary>
+    public FightDetail CurrentDetail()
+    {
+        lock (_lock) return BuildDetail(_fight);
+    }
+
+    private FightDetail BuildDetail(Fight fight)
+    {
+        if (fight.Start is null || fight.Last is null)
+            return fight.Fame > 0 ? FightDetail.Empty with { Id = fight.Id, Fame = fight.Fame } : FightDetail.Empty;
+
+        var duration = fight.Last.Value - fight.Start.Value;
+        var seconds = Math.Max(1.0, duration.TotalSeconds);
+        var length = (int)duration.TotalSeconds + 1;
+        var totalDamage = fight.Totals.Values.Sum(t => t.Damage);
+        var totalHeal = fight.Totals.Values.Sum(t => t.Heal);
+
+        var players = fight.Totals
+            .Select(kv =>
+            {
+                var t = kv.Value;
+                return new PlayerDetail(
+                    kv.Key,
+                    t.Guild,
+                    kv.Key == _localName,
+                    t.Damage,
+                    t.Heal,
+                    t.Damage / seconds,
+                    t.Heal / seconds,
+                    totalDamage > 0 ? t.Damage / totalDamage : 0,
+                    totalHeal > 0 ? t.Heal / totalHeal : 0,
+                    t.Hits,
+                    t.MaxHit,
+                    t.HealHits,
+                    t.MaxHeal,
+                    t.DamageTaken,
+                    t.HealReceived,
+                    t.Spells
+                        .Select(s => new SpellStats(s.Key, s.Value.Damage, s.Value.Heal, s.Value.Hits, s.Value.HealHits, s.Value.MaxHit, s.Value.MaxHeal))
+                        .OrderByDescending(s => s.Damage + s.Heal)
+                        .ThenBy(s => s.SpellIndex)
+                        .ToArray(),
+                    Padded(t.DamageTimeline, length),
+                    Padded(t.HealTimeline, length));
+            })
+            .OrderByDescending(p => p.Damage)
+            .ThenByDescending(p => p.Heal)
+            .ThenBy(p => p.Name, StringComparer.Ordinal)
+            .ToArray();
+
+        return new FightDetail(fight.Id, fight.Start, duration, totalDamage, totalHeal, fight.Fame, players);
+    }
+
+    private static void Add(List<double> timeline, int second, double amount)
+    {
+        while (timeline.Count <= second) timeline.Add(0);
+        timeline[second] += amount;
+    }
+
+    private static double[] Padded(List<double> timeline, int length)
+    {
+        var values = new double[Math.Max(length, timeline.Count)];
+        timeline.CopyTo(values);
+        return values;
+    }
+
     private sealed record PlayerInfo(string Name, string? Guild);
+
+    private sealed class Fight
+    {
+        public readonly Guid Id = Guid.NewGuid();
+        public readonly Dictionary<string, Totals> Totals = new(StringComparer.Ordinal);
+        public DateTime? Start;
+        public DateTime? Last;
+        public double Fame;
+
+        public Totals TotalsFor(PlayerInfo player)
+        {
+            if (!Totals.TryGetValue(player.Name, out var totals))
+                Totals[player.Name] = totals = new Totals();
+            totals.Guild = player.Guild ?? totals.Guild;
+            return totals;
+        }
+    }
 
     private sealed class Totals
     {
         public double Damage;
         public double Heal;
+        public int Hits;
+        public int HealHits;
+        public double MaxHit;
+        public double MaxHeal;
+        public double DamageTaken;
+        public double HealReceived;
         public string? Guild;
+        public readonly Dictionary<int, SpellTotals> Spells = new();
+        public readonly List<double> DamageTimeline = new();
+        public readonly List<double> HealTimeline = new();
+
+        public SpellTotals SpellFor(int index)
+        {
+            if (!Spells.TryGetValue(index, out var spell)) Spells[index] = spell = new SpellTotals();
+            return spell;
+        }
+    }
+
+    private sealed class SpellTotals
+    {
+        public double Damage;
+        public double Heal;
+        public int Hits;
+        public int HealHits;
+        public double MaxHit;
+        public double MaxHeal;
     }
 }

@@ -21,10 +21,13 @@ public sealed class AlbionCodes
     public int NewCharacterEvent { get; set; } = 29;
     /// <summary>Réponse à l'opération Join : arrivée dans une zone, donne l'id et le nom du joueur local.</summary>
     public int JoinOperation { get; set; } = 2;
+    /// <summary>Fame gagnée par le joueur local (le jeu n'envoie pas celle des autres).</summary>
+    public int UpdateFameEvent { get; set; } = 82;
 
     public HealthUpdateParams HealthUpdate { get; set; } = new();
     public NewCharacterParams NewCharacter { get; set; } = new();
     public JoinParams Join { get; set; } = new();
+    public FameParams Fame { get; set; } = new();
 
     public sealed class HealthUpdateParams
     {
@@ -32,6 +35,8 @@ public sealed class AlbionCodes
         public byte HealthChange { get; set; } = 2;
         public byte NewHealth { get; set; } = 3;
         public byte CauserId { get; set; } = 6;
+        /// <summary>Index du sort dans spells.xml (ordre du fichier) : sert à la répartition par sort.</summary>
+        public byte SpellIndex { get; set; } = 7;
     }
 
     public sealed class NewCharacterParams
@@ -45,6 +50,16 @@ public sealed class AlbionCodes
     {
         public byte ObjectId { get; set; } = 0;
         public byte Name { get; set; } = 2;
+    }
+
+    public sealed class FameParams
+    {
+        public byte ObjectId { get; set; } = 0;
+        /// <summary>Fame totale du personnage : sert si le gain n'est pas transmis (différence entre deux valeurs).</summary>
+        public byte TotalFame { get; set; } = 1;
+        public byte FameGained { get; set; } = 2;
+        /// <summary>Le jeu transmet la fame en virgule fixe : valeur reçue / Scale = fame affichée en jeu.</summary>
+        public double Scale { get; set; } = 10000;
     }
 
     private static readonly JsonSerializerOptions JsonOptions = new()

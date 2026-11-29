@@ -1,67 +1,121 @@
-using System.Globalization;
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Data;
 using System.Windows.Input;
+using System.Windows.Threading;
 using AlbionDpsMeter.App.Services;
 using AlbionDpsMeter.App.ViewModels;
 
 namespace AlbionDpsMeter.App;
 
+/// <summary>Page principale : tableau détaillé, sorts, courbe, historique et fame.</summary>
 public partial class MainWindow : Window
 {
-    private const string PinGlyph = "";
-    private const string PinnedGlyph = "";
+    private const string MaximizeGlyph = "";
+    private const string RestoreGlyph = "";
 
     private readonly AppSettings _settings;
+    private readonly Thickness _frameMargin;
 
     public MainWindow(MeterViewModel viewModel, AppSettings settings)
     {
         InitializeComponent();
         DataContext = viewModel;
         _settings = settings;
+        _frameMargin = Frame.Margin;
 
-        Left = settings.Left;
-        Top = settings.Top;
-        Width = settings.Width;
-        Height = settings.Height;
-        Opacity = Math.Clamp(settings.Opacity, 0.3, 1.0);
-        Topmost = settings.Topmost;
-        UpdatePinGlyph();
-        KeepOnScreen();
-
-        Closing += (_, _) =>
+        Width = Math.Max(MinWidth, settings.MainWidth);
+        Height = Math.Max(MinHeight, settings.MainHeight);
+        if (settings.MainLeft is { } left && settings.MainTop is { } top)
         {
-            settings.Left = Left;
-            settings.Top = Top;
-            settings.Width = Width;
-            settings.Height = Height;
-            settings.Opacity = Opacity;
-            settings.Topmost = Topmost;
-        };
+            Left = left;
+            Top = top;
+            KeepOnScreen();
+        }
+        else WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        if (settings.MainMaximized) WindowState = WindowState.Maximized;
+
+        StateChanged += (_, _) => ApplyState();
+        ApplyState();
+        SetupSorting(viewModel);
     }
 
-    /// <summary>Si l'écran a changé depuis la dernière fois, ramène la fenêtre dans la zone visible.</summary>
+    /// <summary>Appelé par l'appli au changement de mode et à la fermeture.</summary>
+    public void SavePlacement()
+    {
+        var bounds = WindowState == WindowState.Normal ? new Rect(Left, Top, Width, Height) : RestoreBounds;
+        // Jamais affichée (centrage pas encore calculé) : on garde les réglages tels quels.
+        if (bounds.IsEmpty || double.IsNaN(bounds.Left) || double.IsNaN(bounds.Top)) return;
+        _settings.MainLeft = bounds.Left;
+        _settings.MainTop = bounds.Top;
+        _settings.MainWidth = bounds.Width;
+        _settings.MainHeight = bounds.Height;
+        _settings.MainMaximized = WindowState == WindowState.Maximized;
+    }
+
+    /// <summary>Tri par dégâts au départ ; le tri suit les chiffres en direct (live sorting).</summary>
+    private void SetupSorting(MeterViewModel viewModel)
+    {
+        var damage = PlayersGrid.Columns.First(c => c.SortMemberPath == nameof(DetailRowViewModel.Damage));
+        damage.SortDirection = ListSortDirection.Descending;
+        var view = CollectionViewSource.GetDefaultView(viewModel.Detail.Rows);
+        view.SortDescriptions.Add(new SortDescription(damage.SortMemberPath, ListSortDirection.Descending));
+        view.SortDescriptions.Add(new SortDescription(nameof(DetailRowViewModel.Name), ListSortDirection.Ascending));
+        SyncLiveSorting(view);
+    }
+
+    private void PlayersGrid_Sorting(object sender, DataGridSortingEventArgs e)
+    {
+        // Le DataGrid applique son tri après l'événement : on recopie ensuite les colonnes triées.
+        var view = CollectionViewSource.GetDefaultView(PlayersGrid.ItemsSource);
+        Dispatcher.BeginInvoke(() => SyncLiveSorting(view), DispatcherPriority.Background);
+    }
+
+    private static void SyncLiveSorting(ICollectionView view)
+    {
+        if (view is not ICollectionViewLiveShaping live || !live.CanChangeLiveSorting) return;
+        live.LiveSortingProperties.Clear();
+        foreach (var sort in view.SortDescriptions) live.LiveSortingProperties.Add(sort.PropertyName);
+        live.IsLiveSorting = true;
+    }
+
+    /// <summary>Fenêtre sans bordure : en plein écran, on se limite à la zone de travail (barre des tâches visible).</summary>
+    private void ApplyState()
+    {
+        var maximized = WindowState == WindowState.Maximized;
+        Frame.Margin = maximized ? new Thickness(0) : _frameMargin;
+        MaxWidth = maximized ? SystemParameters.WorkArea.Width : double.PositiveInfinity;
+        MaxHeight = maximized ? SystemParameters.WorkArea.Height : double.PositiveInfinity;
+        MaximizeButton.Content = maximized ? RestoreGlyph : MaximizeGlyph;
+        MaximizeButton.ToolTip = maximized ? "Restaurer" : "Agrandir";
+    }
+
     private void KeepOnScreen()
     {
         var left = SystemParameters.VirtualScreenLeft;
         var top = SystemParameters.VirtualScreenTop;
-        if (Left < left || Left > left + SystemParameters.VirtualScreenWidth - 60) Left = left + 80;
-        if (Top < top || Top > top + SystemParameters.VirtualScreenHeight - 60) Top = top + 120;
+        if (Left < left || Left > left + SystemParameters.VirtualScreenWidth - 120) Left = left + 80;
+        if (Top < top || Top > top + SystemParameters.VirtualScreenHeight - 120) Top = top + 80;
     }
 
     private void Header_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
-        if (e.ButtonState == MouseButtonState.Pressed) DragMove();
+        if (e.ClickCount == 2)
+        {
+            ToggleMaximize();
+            return;
+        }
+        if (e.ButtonState == MouseButtonState.Pressed && WindowState == WindowState.Normal) DragMove();
     }
 
-    private void Pin_Click(object sender, RoutedEventArgs e)
-    {
-        Topmost = !Topmost;
-        UpdatePinGlyph();
-    }
+    private void ToggleMaximize() =>
+        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
 
-    private void UpdatePinGlyph() => PinButton.Content = Topmost ? PinnedGlyph : PinGlyph;
+    private void Maximize_Click(object sender, RoutedEventArgs e) => ToggleMaximize();
+
+    private void Minimize_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
 
     private void Menu_Click(object sender, RoutedEventArgs e)
     {
@@ -72,14 +126,5 @@ public partial class MainWindow : Window
         menu.IsOpen = true;
     }
 
-    private void Opacity_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is MenuItem { Tag: string tag } && double.TryParse(tag, NumberStyles.Float, CultureInfo.InvariantCulture, out var value))
-        {
-            Opacity = value;
-            _settings.Opacity = value;
-        }
-    }
-
-    private void Close_Click(object sender, RoutedEventArgs e) => Close();
+    private void Close_Click(object sender, RoutedEventArgs e) => Application.Current.Shutdown();
 }

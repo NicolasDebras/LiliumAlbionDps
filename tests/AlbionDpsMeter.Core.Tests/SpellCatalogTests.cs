@@ -1,0 +1,88 @@
+using AlbionDpsMeter.Core.Albion;
+using AlbionDpsMeter.Core.Meter;
+
+namespace AlbionDpsMeter.Core.Tests;
+
+public class SpellCatalogTests
+{
+    private const string SpellsXml = """
+        <spells xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+          <!-- commentaire -->
+          <colortag tag="[dmg]" colorformat="[b]" />
+          <passivespell uniquename="PASSIVE_A" />
+          <activespell uniquename="FIREBALL" namelocatag="@SPELLS_FIRE_CUSTOM">
+            <activespell uniquename="NESTED_IGNORED" />
+          </activespell>
+          <togglespell uniquename="TOGGLE_B" />
+          <passivespell uniquename="NO_NAME" />
+        </spells>
+        """;
+
+    private const string LocalizationXml = """
+        <?xml version="1.0"?>
+        <tmx version="1.4">
+          <body>
+            <tu tuid="@OTHER"><tuv xml:lang="FR-FR"><seg>Autre</seg></tuv></tu>
+            <tu tuid="@SPELLS_PASSIVE_A">
+              <tuv xml:lang="EN-US"><seg>Passive A</seg></tuv>
+              <tuv xml:lang="FR-FR"><seg>Passif A</seg></tuv>
+            </tu>
+            <tu tuid="@SPELLS_FIRE_CUSTOM">
+              <tuv xml:lang="EN-US"><seg>Fireball</seg></tuv>
+              <tuv xml:lang="DE-DE"><seg>Feuerball</seg></tuv>
+            </tu>
+            <tu tuid="@SPELLS_TOGGLE_B">
+              <tuv xml:lang="FR-FR"><seg>Bascule</seg></tuv>
+              <tuv xml:lang="EN-US"><seg>Toggle</seg></tuv>
+            </tu>
+          </body>
+        </tmx>
+        """;
+
+    [Fact]
+    public void Builder_keeps_document_order_across_spell_types()
+    {
+        var entries = SpellCatalogBuilder.Build(new StringReader(SpellsXml), new StringReader(LocalizationXml));
+
+        Assert.Equal(new[] { "PASSIVE_A", "FIREBALL", "TOGGLE_B", "NO_NAME" }, entries.Select(e => e.Id));
+        Assert.Equal(new[] { 0, 1, 2, 3 }, entries.Select(e => e.Index));
+        Assert.Equal(new[] { "Passif A", "Fireball", "Bascule", "NO_NAME" }, entries.Select(e => e.Fr));
+        Assert.Equal(new[] { "Passive A", "Fireball", "Toggle", "NO_NAME" }, entries.Select(e => e.En));
+    }
+
+    [Fact]
+    public void Catalog_names_and_fallbacks()
+    {
+        var catalog = new SpellCatalog(new[] { new SpellEntry(5, "FIREBALL", "Boule de feu", "Fireball") });
+        Assert.Equal("Boule de feu", catalog.Name(5));
+        Assert.Equal("Sort #6", catalog.Name(6));
+        Assert.Equal("Inconnu", catalog.Name(DamageMeter.UnknownSpell));
+    }
+
+    [Fact]
+    public void Catalog_json_round_trip()
+    {
+        var json = SpellCatalog.ToJson(new[] { new SpellEntry(1, "X", "Éclair", "Bolt") });
+        Assert.Contains("Éclair", json);
+        var catalog = SpellCatalog.FromJson(json);
+        Assert.Equal(1, catalog.Count);
+        Assert.Equal("Éclair", catalog.Name(1));
+    }
+
+    [Fact]
+    public void Missing_or_broken_file_gives_empty_catalog()
+    {
+        Assert.Equal(0, SpellCatalog.Load(Path.Combine(Path.GetTempPath(), $"absent-{Guid.NewGuid():N}.json")).Count);
+
+        var path = Path.Combine(Path.GetTempPath(), $"spells-{Guid.NewGuid():N}.json");
+        try
+        {
+            File.WriteAllText(path, "{ pas du json");
+            Assert.Equal(0, SpellCatalog.Load(path).Count);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+}

@@ -11,7 +11,7 @@
     <AssemblyName>LiliumDpsMeter</AssemblyName>
     <RootNamespace>AlbionDpsMeter.App</RootNamespace>
     <Product>Lilium DPS Meter</Product>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <ApplicationIcon>Themes\lilium.ico</ApplicationIcon>
   </PropertyGroup>
 
@@ -22,6 +22,8 @@
 
   <ItemGroup>
     <Resource Include="Themes\lilium.ico" />
+    <!-- Noms des sorts par index (tools/SpellsGen) : embarqués pour survivre à la publication en un seul exe. -->
+    <EmbeddedResource Include="Data\spells.json" LogicalName="spells.json" />
   </ItemGroup>
 
 </Project>

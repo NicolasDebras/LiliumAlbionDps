@@ -10,6 +10,7 @@ public sealed class AlbionMessageRouter : IPhotonListener
     private readonly AlbionCodes _codes;
     private readonly DamageMeter _meter;
     private readonly Func<DateTime> _clock;
+    private double? _lastTotalFame;
 
     public AlbionMessageRouter(AlbionCodes codes, DamageMeter meter, Func<DateTime>? clock = null)
     {
@@ -33,6 +34,7 @@ public sealed class AlbionMessageRouter : IPhotonListener
         if (code == _codes.HealthUpdateEvent) HandleHealthUpdate(p);
         else if (code == _codes.HealthUpdatesEvent) HandleHealthUpdates(p);
         else if (code == _codes.NewCharacterEvent) HandleNewCharacter(p);
+        else if (code == _codes.UpdateFameEvent) HandleFame(p);
     }
 
     public void OnRequest(PhotonRequest message) { }
@@ -56,7 +58,7 @@ public sealed class AlbionMessageRouter : IPhotonListener
         var change = AsDouble(Get(p, hp.HealthChange));
         var causer = AsLong(Get(p, hp.CauserId));
         if (target is null || change is null || causer is null) return;
-        _meter.RecordHealthChange(target.Value, causer.Value, change.Value, _clock());
+        _meter.RecordHealthChange(target.Value, causer.Value, change.Value, _clock(), Spell(Get(p, hp.SpellIndex)));
     }
 
     private void HandleHealthUpdates(IReadOnlyDictionary<byte, object?> p)
@@ -65,6 +67,7 @@ public sealed class AlbionMessageRouter : IPhotonListener
         var target = AsLong(Get(p, hp.TargetId));
         var changes = Get(p, hp.HealthChange);
         var causers = Get(p, hp.CauserId);
+        var spells = Get(p, hp.SpellIndex);
         var count = Math.Min(ArrayLength(changes), ArrayLength(causers));
         if (target is null || count == 0)
         {
@@ -78,8 +81,25 @@ public sealed class AlbionMessageRouter : IPhotonListener
             var change = AsDouble(ElementAt(changes, i));
             var causer = AsLong(ElementAt(causers, i));
             if (change is not null && causer is not null)
-                _meter.RecordHealthChange(target.Value, causer.Value, change.Value, now);
+                _meter.RecordHealthChange(target.Value, causer.Value, change.Value, now, Spell(spells is Array ? ElementAt(spells, i) : spells));
         }
+    }
+
+    /// <summary>Index de sort valide ou null (absent, négatif, type inattendu).</summary>
+    private static int? Spell(object? value) =>
+        AsLong(value) is { } index && index >= 0 && index <= int.MaxValue ? (int)index : null;
+
+    private void HandleFame(IReadOnlyDictionary<byte, object?> p)
+    {
+        var f = _codes.Fame;
+        var scale = f.Scale > 0 ? f.Scale : 1;
+        if (AsLong(Get(p, f.ObjectId)) is { } id && _meter.LocalPlayerId is { } local && id != local) return;
+
+        var total = AsDouble(Get(p, f.TotalFame)) / scale;
+        var gained = AsDouble(Get(p, f.FameGained)) / scale;
+        if (gained is null && total is not null && _lastTotalFame is { } previous) gained = total - previous;
+        if (total is not null) _lastTotalFame = total;
+        if (gained is { } value) _meter.RecordFame(value, _clock());
     }
 
     private void HandleNewCharacter(IReadOnlyDictionary<byte, object?> p)

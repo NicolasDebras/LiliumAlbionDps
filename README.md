@@ -1,8 +1,12 @@
 # Lilium DPS Meter
 
-DPS meter pour **Albion Online** : une petite fenêtre (client lourd Windows, WPF / .NET 8) au thème Lilium
-(noir & lilas, comme le site), affichée par-dessus le jeu. Elle classe les joueurs par dégâts ou par soins,
-avec le DPS/HPS et la part de chacun, et copie un résumé à coller sur Discord.
+DPS meter pour **Albion Online** (client lourd Windows, WPF / .NET 8) au thème Lilium (noir & lilas, comme le site).
+
+- **Page principale** : tableau complet par joueur (dégâts, DPS, soins, HPS, parts, dégâts et soins reçus, coups,
+  moyenne, plus gros coup), répartition **par sort** et **courbe dans le temps** du joueur sélectionné,
+  **historique** des 10 derniers combats et **fame** gagnée (combat, session, fame/heure).
+- **Mode compact** : la petite fenêtre par-dessus le jeu, qui classe les joueurs par dégâts ou par soins
+  et copie un résumé à coller sur Discord.
 
 ## Fonctionnement
 
@@ -11,10 +15,13 @@ comme les outils de stats tolérés par Sandbox Interactive. Il ne lit pas la m�
 n'injecte rien, ne modifie rien et n'envoie rien.
 
 - `HealthUpdate` / `HealthUpdates` : variation de vie d'une cible et auteur. Négative : dégâts, positive : soin.
+  Le paramètre « sort » donne l'index du sort dans `spells.xml` du jeu : il sert à la répartition par sort.
 - `NewCharacter` : associe les ids d'objets aux noms des joueurs visibles.
 - Réponse `Join` (changement de zone) : identifie le joueur local, mis en avant dans le classement.
+- `UpdateFame` : fame gagnée par le joueur local (le jeu n'envoie pas celle des autres).
 
-Seuls les auteurs connus comme **joueurs** sont comptés : les mobs ne figurent pas au classement.
+Seuls les auteurs connus comme **joueurs** sont comptés : les mobs ne figurent pas au classement
+(mais les dégâts qu'ils infligent aux joueurs comptent dans « Reçus »).
 Un soin compte quelle que soit la cible (allié, mannequin de soin…) ; les dégâts qu'un joueur s'inflige lui-même ne comptent pas.
 Les stats suivent le **nom** du joueur, pas son id, qui change à chaque zone.
 
@@ -26,14 +33,22 @@ Les stats suivent le **nom** du joueur, pas son id, qui change à chaque zone.
 
 ## Utilisation
 
+L'appli s'ouvre sur la **page principale**. Pour jouer, passer en **mode compact** ; le bouton « Page principale »
+de l'overlay y ramène. Le dernier mode utilisé est repris au lancement suivant.
+
 | Bouton | Action |
 |---|---|
-| ⟲ | Nouveau combat (remise à zéro) |
+| ⟲ | Nouveau combat : archive le combat en cours dans l'historique (10 derniers) et repart de zéro |
 | ⧉ | Copie le classement au format Discord |
-| 📌 | Toujours au premier plan |
-| ⚙ | Options : moi seulement, nouveau combat à chaque zone ou après 30 s de calme, opacité, mode diagnostic |
+| ⤡ / ⤢ | Mode compact / retour à la page principale |
+| 📌 | Compact : toujours au premier plan |
+| ⚙ | Options : moi seulement, nouveau combat à chaque zone ou après 30 s de calme, opacité (compact), mode diagnostic |
 
-Pour déplacer la fenêtre, glisser la barre de titre. Pour la redimensionner, tirer le coin inférieur droit.
+Page principale : cliquer un en-tête de colonne pour trier, une ligne pour voir les sorts et la courbe (DPS et HPS,
+moyenne sur 5 s) de ce joueur, un combat à gauche pour revoir un combat archivé. La fame de session se remet à zéro
+avec le bouton ⟲ de la tuile fame (elle n'est pas effacée par « Nouveau combat »).
+
+Pour déplacer une fenêtre, glisser sa barre de titre. Pour la redimensionner, tirer le coin inférieur droit.
 Les réglages vont dans `%APPDATA%\LiliumDpsMeter\` (`settings.json`, `albion-codes.json`, `errors.log`).
 
 ## Après un patch du jeu : `albion-codes.json`
@@ -49,6 +64,26 @@ Si le meter n'affiche plus rien :
    correspondant aux dégâts. Il donne le code (`HealthUpdateEvent`) et les index de paramètres (`HealthUpdate`).
 3. Corriger `albion-codes.json`, puis relancer l'appli.
 
+Mêmes vérifications pour :
+
+- **Sorts** (`HealthUpdate.SpellIndex`, 7 par défaut) : lancer 2 ou 3 sorts connus sur un mannequin ; la page principale
+  doit afficher leurs noms. Un sort affiché « Sort #n » est absent du catalogue, « Inconnu » = le jeu n'a pas envoyé de sort.
+- **Fame** (`UpdateFameEvent`, 82 par défaut, et `Fame` : `FameGained`, `TotalFame`, `Scale` = 10000 car le jeu envoie
+  la fame en virgule fixe) : tuer un mob et comparer avec le gain affiché en jeu.
+
+### Noms des sorts : `spells.json`
+
+Les noms (français, sinon anglais) sont embarqués dans l'exe, générés depuis les fichiers du jeu extraits par
+[ao-bin-dumps](https://github.com/ao-data/ao-bin-dumps) (`spells.xml` + `localization.xml`). L'index envoyé par le jeu
+est la position du sort dans `spells.xml`, tous types confondus. Après un patch :
+
+```
+dotnet run --project tools/SpellsGen     # régénère src/AlbionDpsMeter.App/Data/spells.json
+```
+
+Sans attendre une nouvelle version, on peut aussi copier un `spells.json` régénéré dans `%APPDATA%\LiliumDpsMeter\` :
+il remplace celui de l'exe.
+
 ## Développement
 
 ```
@@ -60,7 +95,8 @@ dotnet run --project src/AlbionDpsMeter.App   # Windows uniquement
 |---|---|
 | `src/AlbionDpsMeter.Core` | Pur, sans dépendance : décodage Photon Protocol18, le format actuel du jeu (Protocol16 conservé en option), fragments compris, routage Albion, agrégation, mise en forme |
 | `src/AlbionDpsMeter.Capture` | Capture réseau (SharpPcap + PacketDotNet) → parseur |
-| `src/AlbionDpsMeter.App` | Overlay WPF, thème `Themes/Lilium.xaml` (jetons de `lilium-site/frontend/src/styles.scss`) |
+| `src/AlbionDpsMeter.App` | WPF : page principale (`MainWindow`) et overlay compact (`CompactWindow`), courbe `Controls/TimelineChart`, thème `Themes/Lilium.xaml` (jetons de `lilium-site/frontend/src/styles.scss`), `Data/spells.json` embarqué |
+| `tools/SpellsGen` | Régénère `Data/spells.json` depuis ao-bin-dumps |
 | `tests/AlbionDpsMeter.Core.Tests` | xUnit : vrais paquets Photon fabriqués octet par octet (`PhotonBuilder`) |
 
 La CI (`.github/workflows/ci.yml`, Windows) lance les tests et publie un exe autonome win-x64.

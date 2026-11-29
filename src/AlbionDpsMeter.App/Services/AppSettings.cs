@@ -7,6 +7,17 @@ namespace AlbionDpsMeter.App.Services;
 /// <summary>Préférences de l'utilisateur, sauvegardées à la fermeture.</summary>
 public sealed class AppSettings
 {
+    /// <summary>Dernier mode utilisé : overlay compact (en jeu) ou page principale.</summary>
+    public bool CompactMode { get; set; }
+
+    // Page principale : null = centrée à la première ouverture.
+    public double? MainLeft { get; set; }
+    public double? MainTop { get; set; }
+    public double MainWidth { get; set; } = 1040;
+    public double MainHeight { get; set; } = 680;
+    public bool MainMaximized { get; set; }
+
+    // Mode compact (overlay).
     public double Left { get; set; } = 80;
     public double Top { get; set; } = 120;
     public double Width { get; set; } = 340;

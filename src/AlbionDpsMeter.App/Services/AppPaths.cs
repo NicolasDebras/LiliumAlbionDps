@@ -9,6 +9,8 @@ public static class AppPaths
 
     public static string Settings => Path.Combine(Folder, "settings.json");
     public static string Codes => Path.Combine(Folder, "albion-codes.json");
+    /// <summary>Facultatif : remplace les noms de sorts embarqués (après un patch, sans attendre une nouvelle version).</summary>
+    public static string Spells => Path.Combine(Folder, "spells.json");
     public static string Diagnostic => Path.Combine(Folder, "diagnostic.log");
     public static string Errors => Path.Combine(Folder, "errors.log");
 

@@ -2,10 +2,11 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:AlbionDpsMeter.App.ViewModels"
+        xmlns:controls="clr-namespace:AlbionDpsMeter.App.Controls"
         Title="Lilium DPS Meter"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         ResizeMode="CanResizeWithGrip" ShowInTaskbar="True"
-        MinWidth="260" MinHeight="140"
+        MinWidth="760" MinHeight="480"
         FontFamily="{StaticResource UiFont}" Foreground="{StaticResource Text}"
         TextOptions.TextFormattingMode="Display"
         Icon="Themes/lilium.ico">
@@ -13,9 +14,9 @@
   <Window.Resources>
     <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
 
-    <DataTemplate x:Key="RowTemplate" DataType="{x:Type vm:PlayerRowViewModel}">
+    <!-- Ligne de la répartition par sort : barre proportionnelle + chiffres. -->
+    <DataTemplate x:Key="SpellTemplate" DataType="{x:Type vm:SpellRowViewModel}">
       <Grid Height="24" Margin="0,0,0,3" ToolTip="{Binding Tooltip}">
-        <!-- Fond de piste + barre proportionnelle -->
         <Border CornerRadius="7" Background="{StaticResource Surface2}" />
         <Grid>
           <Grid.ColumnDefinitions>
@@ -27,9 +28,6 @@
               <Style TargetType="Border">
                 <Setter Property="Background" Value="{StaticResource BarOther}" />
                 <Style.Triggers>
-                  <DataTrigger Binding="{Binding IsLocal}" Value="True">
-                    <Setter Property="Background" Value="{StaticResource BarLocal}" />
-                  </DataTrigger>
                   <DataTrigger Binding="{Binding IsHeal}" Value="True">
                     <Setter Property="Background" Value="{StaticResource BarHeal}" />
                   </DataTrigger>
@@ -38,30 +36,31 @@
             </Border.Style>
           </Border>
         </Grid>
-
         <Grid Margin="8,0" VerticalAlignment="Center">
           <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="20" />
             <ColumnDefinition Width="*" />
-            <ColumnDefinition Width="46" />
-            <ColumnDefinition Width="58" />
-            <ColumnDefinition Width="40" />
+            <ColumnDefinition Width="56" />
+            <ColumnDefinition Width="42" />
+            <ColumnDefinition Width="44" />
+            <ColumnDefinition Width="52" />
+            <ColumnDefinition Width="52" />
           </Grid.ColumnDefinitions>
-          <TextBlock Text="{Binding Rank}" FontSize="11" Foreground="{StaticResource TextMuted}" />
-          <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis">
+          <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis">
             <TextBlock.Effect>
               <DropShadowEffect BlurRadius="4" ShadowDepth="0" Opacity="0.8" Color="#08070C" />
             </TextBlock.Effect>
           </TextBlock>
-          <TextBlock Grid.Column="2" Text="{Binding Amount}" FontSize="12" FontWeight="Bold" HorizontalAlignment="Right" />
-          <TextBlock Grid.Column="3" Text="{Binding PerSecond}" FontSize="11" Foreground="{StaticResource Text}" Opacity="0.8" HorizontalAlignment="Right" />
-          <TextBlock Grid.Column="4" Text="{Binding Share}" FontSize="11" Foreground="{StaticResource TextMuted}" HorizontalAlignment="Right" />
+          <TextBlock Grid.Column="1" Text="{Binding Amount}" FontSize="12" FontWeight="Bold" HorizontalAlignment="Right" />
+          <TextBlock Grid.Column="2" Text="{Binding Share}" FontSize="11" Foreground="{StaticResource TextMuted}" HorizontalAlignment="Right" />
+          <TextBlock Grid.Column="3" Text="{Binding Hits}" FontSize="11" Opacity="0.8" HorizontalAlignment="Right" />
+          <TextBlock Grid.Column="4" Text="{Binding Average}" FontSize="11" Opacity="0.8" HorizontalAlignment="Right" />
+          <TextBlock Grid.Column="5" Text="{Binding Max}" FontSize="11" Opacity="0.8" HorizontalAlignment="Right" />
         </Grid>
       </Grid>
     </DataTemplate>
   </Window.Resources>
 
-  <Border Margin="12" CornerRadius="{StaticResource Radius}" Background="{StaticResource Glass}"
+  <Border x:Name="Frame" Margin="12" CornerRadius="{StaticResource Radius}" Background="{StaticResource Bg2}"
           BorderBrush="{StaticResource Border}" BorderThickness="1" Effect="{StaticResource Shadow}">
     <Grid>
       <Grid.RowDefinitions>
@@ -71,74 +70,254 @@
         <RowDefinition Height="Auto" />
       </Grid.RowDefinitions>
 
-      <!-- Barre de titre : glisser pour déplacer -->
-      <Grid x:Name="Header" Background="Transparent" Margin="12,10,8,6" MouseLeftButtonDown="Header_MouseLeftButtonDown">
+      <!-- Barre de titre : glisser pour déplacer, double-clic pour agrandir -->
+      <Grid Background="Transparent" Margin="16,12,10,8" MouseLeftButtonDown="Header_MouseLeftButtonDown">
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="*" />
           <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-          <TextBlock Text="LILIUM" FontSize="13" FontWeight="ExtraBold" Foreground="{StaticResource Gradient}" />
-          <TextBlock Text=" · DPS" FontSize="13" FontWeight="Bold" Foreground="{StaticResource TextMuted}" />
+          <TextBlock Text="LILIUM" FontSize="15" FontWeight="ExtraBold" Foreground="{StaticResource Gradient}" />
+          <TextBlock Text=" · DPS METER" FontSize="15" FontWeight="Bold" Foreground="{StaticResource TextMuted}" />
         </StackPanel>
         <StackPanel Grid.Column="1" Orientation="Horizontal">
-          <Button Style="{StaticResource IconButton}" Content="&#xE72C;" ToolTip="Nouveau combat" Command="{Binding ResetCommand}" />
+          <Button Style="{StaticResource IconButton}" Content="&#xE72C;" ToolTip="Nouveau combat (archive le combat en cours)" Command="{Binding ResetCommand}" />
           <Button Style="{StaticResource IconButton}" Content="&#xE8C8;" ToolTip="Copier le résumé (Discord)" Command="{Binding CopyCommand}" />
-          <Button x:Name="PinButton" Style="{StaticResource IconButton}" Content="&#xE718;" ToolTip="Toujours au premier plan" Click="Pin_Click" />
           <Button x:Name="MenuButton" Style="{StaticResource IconButton}" Content="&#xE713;" ToolTip="Options" Click="Menu_Click">
             <Button.ContextMenu>
               <ContextMenu>
-                <MenuItem Header="Moi seulement" IsCheckable="True" IsChecked="{Binding OnlyMe}" />
+                <MenuItem Header="Moi seulement (mode compact)" IsCheckable="True" IsChecked="{Binding OnlyMe}" />
                 <MenuItem Header="Nouveau combat à chaque zone" IsCheckable="True" IsChecked="{Binding ResetOnZoneChange}" />
                 <MenuItem Header="Nouveau combat après 30 s de calme" IsCheckable="True" IsChecked="{Binding AutoReset}" />
-                <Separator />
-                <MenuItem Header="Opacité 100 %" Tag="1.0" Click="Opacity_Click" />
-                <MenuItem Header="Opacité 85 %" Tag="0.85" Click="Opacity_Click" />
-                <MenuItem Header="Opacité 70 %" Tag="0.7" Click="Opacity_Click" />
                 <Separator />
                 <MenuItem Header="Mode diagnostic (journal des événements)" IsCheckable="True" IsChecked="{Binding Diagnostic}" />
                 <MenuItem Header="Ouvrir le dossier des réglages" Command="{Binding OpenFolderCommand}" />
               </ContextMenu>
             </Button.ContextMenu>
           </Button>
+          <Border Width="1" Height="16" Margin="6,0" Background="{StaticResource Border}" />
+          <Button Style="{StaticResource IconButton}" Content="&#xE73F;" ToolTip="Mode compact (en jeu)" Command="{Binding ShowCompactCommand}" />
+          <Button Style="{StaticResource IconButton}" Content="&#xE921;" ToolTip="Réduire" Click="Minimize_Click" />
+          <Button x:Name="MaximizeButton" Style="{StaticResource IconButton}" Content="&#xE922;" ToolTip="Agrandir" Click="Maximize_Click" />
           <Button Style="{StaticResource DangerIconButton}" Content="&#xE8BB;" ToolTip="Fermer" Click="Close_Click" />
         </StackPanel>
       </Grid>
 
-      <!-- Onglets + chrono + total -->
-      <Grid Grid.Row="1" Margin="12,0,12,8">
+      <!-- Chiffres clés du combat affiché + fame -->
+      <Grid Grid.Row="1" Margin="16,0,16,12">
         <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="Auto" />
           <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="1.6*" />
         </Grid.ColumnDefinitions>
-        <Border Background="{StaticResource Surface}" BorderBrush="{StaticResource BorderSoft}" BorderThickness="1" CornerRadius="9" Padding="2">
-          <StackPanel Orientation="Horizontal">
-            <RadioButton Style="{StaticResource SegmentButton}" GroupName="Sort" Content="Dégâts" IsChecked="{Binding ShowDamage}" />
-            <RadioButton Style="{StaticResource SegmentButton}" GroupName="Sort" Content="Soins" IsChecked="{Binding ShowHeal}" />
+        <Border Style="{StaticResource Card}" Margin="0,0,8,0">
+          <StackPanel>
+            <TextBlock Style="{StaticResource StatLabel}" Text="Durée" />
+            <TextBlock Style="{StaticResource StatValue}" Text="{Binding Detail.Duration}" />
           </StackPanel>
         </Border>
-        <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-          <TextBlock Text="&#xE916;" FontFamily="{StaticResource IconFont}" FontSize="11" Foreground="{StaticResource TextFaint}" VerticalAlignment="Center" Margin="0,0,4,0" />
-          <TextBlock Text="{Binding Duration}" FontSize="12" Foreground="{StaticResource TextMuted}" />
-          <TextBlock Text="  ·  " FontSize="12" Foreground="{StaticResource TextFaint}" />
-          <TextBlock Text="{Binding Total}" FontSize="12" FontWeight="Bold" Foreground="{StaticResource Lilac}" />
-        </StackPanel>
+        <Border Grid.Column="1" Style="{StaticResource Card}" Margin="0,0,8,0">
+          <StackPanel>
+            <TextBlock Style="{StaticResource StatLabel}" Text="Dégâts du groupe" />
+            <TextBlock Style="{StaticResource StatValue}" Text="{Binding Detail.TotalDamage}" Foreground="{StaticResource Lilac}" />
+          </StackPanel>
+        </Border>
+        <Border Grid.Column="2" Style="{StaticResource Card}" Margin="0,0,8,0">
+          <StackPanel>
+            <TextBlock Style="{StaticResource StatLabel}" Text="DPS du groupe" />
+            <TextBlock Style="{StaticResource StatValue}" Text="{Binding Detail.GroupDps}" />
+          </StackPanel>
+        </Border>
+        <Border Grid.Column="3" Style="{StaticResource Card}" Margin="0,0,8,0">
+          <StackPanel>
+            <TextBlock Style="{StaticResource StatLabel}" Text="Soins du groupe" />
+            <TextBlock Style="{StaticResource StatValue}" Text="{Binding Detail.TotalHeal}" Foreground="{StaticResource Success}" />
+          </StackPanel>
+        </Border>
+        <Border Grid.Column="4" Style="{StaticResource Card}">
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel>
+              <TextBlock Style="{StaticResource StatLabel}" Text="Fame combat" />
+              <TextBlock Style="{StaticResource StatValue}" Text="{Binding Detail.FightFame}" Foreground="{StaticResource Gradient}" />
+            </StackPanel>
+            <StackPanel Grid.Column="1">
+              <TextBlock Style="{StaticResource StatLabel}" Text="Session" />
+              <TextBlock Style="{StaticResource StatValue}" Text="{Binding Detail.SessionFame}" />
+            </StackPanel>
+            <StackPanel Grid.Column="2">
+              <TextBlock Style="{StaticResource StatLabel}" Text="Par heure" />
+              <TextBlock Style="{StaticResource StatValue}" Text="{Binding Detail.FamePerHour}" />
+            </StackPanel>
+            <Button Grid.Column="3" Style="{StaticResource IconButton}" Content="&#xE777;" VerticalAlignment="Top"
+                    ToolTip="Remettre la fame de la session à zéro" Command="{Binding Detail.ResetSessionFameCommand}" />
+          </Grid>
+        </Border>
       </Grid>
 
-      <!-- Classement -->
-      <Grid Grid.Row="2" Margin="12,0,12,4">
-        <ScrollViewer VerticalScrollBarVisibility="Hidden">
-          <ItemsControl ItemsSource="{Binding Rows}" ItemTemplate="{StaticResource RowTemplate}" />
-        </ScrollViewer>
-        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center"
-                    Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisibility}}">
-          <TextBlock Text="&#xE7FC;" FontFamily="{StaticResource IconFont}" FontSize="22" Foreground="{StaticResource LilacDeep}" HorizontalAlignment="Center" />
-          <TextBlock Text="En attente de combat…" FontSize="12" Foreground="{StaticResource TextFaint}" Margin="0,6,0,0" HorizontalAlignment="Center" />
-        </StackPanel>
+      <!-- Contenu : combats à gauche, tableau + sorts + courbe à droite -->
+      <Grid Grid.Row="2" Margin="16,0,16,10">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="210" />
+          <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <Border Style="{StaticResource Card}" Margin="0,0,10,0" Padding="8,12">
+          <DockPanel>
+            <TextBlock DockPanel.Dock="Top" Style="{StaticResource CardTitle}" Text="COMBATS" Margin="4,0,0,8" />
+            <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource StatLabel}" TextWrapping="Wrap" Margin="4,8,4,0"
+                       Text="« Nouveau combat » (ou un changement de zone / 30 s de calme selon les options) archive le combat en cours." />
+            <ListBox Style="{StaticResource FightList}" ItemsSource="{Binding Detail.Fights}"
+                     SelectedItem="{Binding Detail.SelectedFight, Mode=TwoWay}" DisplayMemberPath="Label" />
+          </DockPanel>
+        </Border>
+
+        <Grid Grid.Column="1">
+          <Grid.RowDefinitions>
+            <RowDefinition Height="3*" MinHeight="140" />
+            <RowDefinition Height="10" />
+            <RowDefinition Height="2*" MinHeight="150" />
+          </Grid.RowDefinitions>
+
+          <!-- Tableau complet -->
+          <Border Style="{StaticResource Card}" Padding="6,8">
+            <Grid>
+              <DataGrid x:Name="PlayersGrid" Style="{StaticResource DetailGrid}" ItemsSource="{Binding Detail.Rows}"
+                        SelectedItem="{Binding Detail.SelectedRow, Mode=TwoWay}" Sorting="PlayersGrid_Sorting">
+                <DataGrid.Columns>
+                  <DataGridTextColumn Header="#" Binding="{Binding Rank}" SortMemberPath="Rank" Width="34"
+                                      HeaderStyle="{StaticResource GridHeaderLeft}" ElementStyle="{StaticResource NumCellMuted}" />
+                  <DataGridTextColumn Header="Joueur" Binding="{Binding Name}" Width="*" MinWidth="110"
+                                      HeaderStyle="{StaticResource GridHeaderLeft}">
+                    <DataGridTextColumn.ElementStyle>
+                      <Style TargetType="TextBlock">
+                        <Setter Property="FontWeight" Value="SemiBold" />
+                        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                      </Style>
+                    </DataGridTextColumn.ElementStyle>
+                  </DataGridTextColumn>
+                  <DataGridTextColumn Header="Guilde" Binding="{Binding Guild}" Width="90" HeaderStyle="{StaticResource GridHeaderLeft}">
+                    <DataGridTextColumn.ElementStyle>
+                      <Style TargetType="TextBlock">
+                        <Setter Property="Foreground" Value="{StaticResource TextMuted}" />
+                        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                      </Style>
+                    </DataGridTextColumn.ElementStyle>
+                  </DataGridTextColumn>
+                  <DataGridTextColumn Header="Dégâts" Binding="{Binding DamageText}" SortMemberPath="Damage" Width="80" ElementStyle="{StaticResource NumCellStrong}" />
+                  <DataGridTextColumn Header="DPS" Binding="{Binding DpsText}" SortMemberPath="Dps" Width="62" ElementStyle="{StaticResource NumCell}" />
+                  <DataGridTextColumn Header="%" Binding="{Binding DamageShareText}" SortMemberPath="DamageShare" Width="58" ElementStyle="{StaticResource NumCellMuted}" />
+                  <DataGridTextColumn Header="Soins" Binding="{Binding HealText}" SortMemberPath="Heal" Width="72" ElementStyle="{StaticResource NumCellStrong}" />
+                  <DataGridTextColumn Header="HPS" Binding="{Binding HpsText}" SortMemberPath="Hps" Width="58" ElementStyle="{StaticResource NumCell}" />
+                  <DataGridTextColumn Header="%" Binding="{Binding HealShareText}" SortMemberPath="HealShare" Width="58" ElementStyle="{StaticResource NumCellMuted}" />
+                  <DataGridTextColumn Header="Reçus" Binding="{Binding DamageTakenText}" SortMemberPath="DamageTaken" Width="64" ElementStyle="{StaticResource NumCell}" />
+                  <DataGridTextColumn Header="Soins reçus" Binding="{Binding HealReceivedText}" SortMemberPath="HealReceived" Width="92" ElementStyle="{StaticResource NumCell}" />
+                  <DataGridTextColumn Header="Coups" Binding="{Binding Hits}" SortMemberPath="Hits" Width="64" ElementStyle="{StaticResource NumCellMuted}" />
+                  <DataGridTextColumn Header="Moy." Binding="{Binding AverageHitText}" SortMemberPath="AverageHit" Width="56" ElementStyle="{StaticResource NumCellMuted}" />
+                  <DataGridTextColumn Header="Max" Binding="{Binding MaxHitText}" SortMemberPath="MaxHit" Width="56" ElementStyle="{StaticResource NumCellMuted}" />
+                </DataGrid.Columns>
+              </DataGrid>
+              <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False"
+                          Visibility="{Binding Detail.IsEmpty, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock Text="&#xE7FC;" FontFamily="{StaticResource IconFont}" FontSize="26" Foreground="{StaticResource LilacDeep}" HorizontalAlignment="Center" />
+                <TextBlock Text="En attente de combat…" FontSize="12" Foreground="{StaticResource TextFaint}" Margin="0,6,0,0" HorizontalAlignment="Center" />
+              </StackPanel>
+            </Grid>
+          </Border>
+
+          <Grid Grid.Row="2">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="10" />
+              <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Répartition par sort -->
+            <Border Style="{StaticResource Card}">
+              <DockPanel>
+                <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                  </Grid.ColumnDefinitions>
+                  <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+                    <Run Text="SORTS" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextMuted}" />
+                    <Run Text="·" Foreground="{StaticResource TextFaint}" />
+                    <Run Text="{Binding Detail.SelectedTitle, Mode=OneWay}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource Text}" />
+                  </TextBlock>
+                  <Border Grid.Column="1" Background="{StaticResource Bg2}" BorderBrush="{StaticResource BorderSoft}" BorderThickness="1" CornerRadius="9" Padding="2">
+                    <StackPanel Orientation="Horizontal">
+                      <RadioButton Style="{StaticResource SegmentButton}" GroupName="SpellSort" Content="Dégâts" IsChecked="{Binding Detail.ShowDamageSpells}" />
+                      <RadioButton Style="{StaticResource SegmentButton}" GroupName="SpellSort" Content="Soins" IsChecked="{Binding Detail.ShowHealSpells}" />
+                    </StackPanel>
+                  </Border>
+                </Grid>
+                <Grid DockPanel.Dock="Top" Margin="8,0,8,4">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="56" />
+                    <ColumnDefinition Width="42" />
+                    <ColumnDefinition Width="44" />
+                    <ColumnDefinition Width="52" />
+                    <ColumnDefinition Width="52" />
+                  </Grid.ColumnDefinitions>
+                  <TextBlock Style="{StaticResource StatLabel}" Text="Sort" />
+                  <TextBlock Grid.Column="1" Style="{StaticResource StatLabel}" Text="Total" HorizontalAlignment="Right" />
+                  <TextBlock Grid.Column="2" Style="{StaticResource StatLabel}" Text="%" HorizontalAlignment="Right" />
+                  <TextBlock Grid.Column="3" Style="{StaticResource StatLabel}" Text="Coups" HorizontalAlignment="Right" />
+                  <TextBlock Grid.Column="4" Style="{StaticResource StatLabel}" Text="Moy." HorizontalAlignment="Right" />
+                  <TextBlock Grid.Column="5" Style="{StaticResource StatLabel}" Text="Max" HorizontalAlignment="Right" />
+                </Grid>
+                <Grid>
+                  <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <ItemsControl ItemsSource="{Binding Detail.Spells}" ItemTemplate="{StaticResource SpellTemplate}" />
+                  </ScrollViewer>
+                  <TextBlock Text="Aucun sort pour ce joueur" FontSize="12" Foreground="{StaticResource TextFaint}"
+                             HorizontalAlignment="Center" VerticalAlignment="Center"
+                             Visibility="{Binding Detail.HasNoSpells, Converter={StaticResource BoolToVisibility}}" />
+                </Grid>
+              </DockPanel>
+            </Border>
+
+            <!-- Courbe -->
+            <Border Grid.Column="2" Style="{StaticResource Card}">
+              <DockPanel>
+                <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                  </Grid.ColumnDefinitions>
+                  <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+                    <Run Text="DANS LE TEMPS" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextMuted}" />
+                    <Run Text="·" Foreground="{StaticResource TextFaint}" />
+                    <Run Text="{Binding Detail.SelectedTitle, Mode=OneWay}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource Text}" />
+                  </TextBlock>
+                  <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border Width="10" Height="3" CornerRadius="1.5" Background="{StaticResource Lilac}" VerticalAlignment="Center" />
+                    <TextBlock Style="{StaticResource StatLabel}" Text="DPS" Margin="4,0,10,0" />
+                    <Border Width="10" Height="3" CornerRadius="1.5" Background="{StaticResource Success}" VerticalAlignment="Center" />
+                    <TextBlock Style="{StaticResource StatLabel}" Text="HPS · moyenne sur 5 s" Margin="4,0,0,0" />
+                  </StackPanel>
+                </Grid>
+                <controls:TimelineChart Values="{Binding Detail.Timeline}" SecondaryValues="{Binding Detail.HealTimeline}"
+                                        LineBrush="{StaticResource Lilac}" FillBrush="{StaticResource Series1Wash}"
+                                        SecondaryBrush="{StaticResource Success}" GridBrush="{StaticResource Border}"
+                                        TextBrush="{StaticResource TextFaint}" FontFamily="{StaticResource UiFont}" />
+              </DockPanel>
+            </Border>
+          </Grid>
+        </Grid>
       </Grid>
 
       <!-- Statut -->
-      <Border Grid.Row="3" BorderBrush="{StaticResource BorderSoft}" BorderThickness="0,1,0,0" Padding="12,6,24,8">
+      <Border Grid.Row="3" BorderBrush="{StaticResource BorderSoft}" BorderThickness="0,1,0,0" Padding="16,7,28,9">
         <StackPanel Orientation="Horizontal">
           <Ellipse Width="6" Height="6" VerticalAlignment="Center" Margin="0,0,6,0">
             <Ellipse.Style>
@@ -153,6 +332,11 @@
             </Ellipse.Style>
           </Ellipse>
           <TextBlock Text="{Binding Status}" FontSize="10.5" Foreground="{StaticResource TextFaint}" TextTrimming="CharacterEllipsis" />
+          <TextBlock FontSize="10.5" Foreground="{StaticResource TextFaint}" Margin="10,0,0,0">
+            <Run Text="·" />
+            <Run Text="{Binding Detail.SpellCount, Mode=OneWay}" />
+            <Run Text="sorts connus" />
+          </TextBlock>
         </StackPanel>
       </Border>
     </Grid>

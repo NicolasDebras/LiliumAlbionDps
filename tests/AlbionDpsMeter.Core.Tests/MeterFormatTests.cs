@@ -44,4 +44,37 @@ public class MeterFormatTests
         Assert.StartsWith("💚 Soins — 0:10 — total 500", heal);
         Assert.Contains("Alice", heal);
     }
+
+    [Fact]
+    public void Smooth_is_a_trailing_average()
+    {
+        Assert.Equal(new double[] { 10, 5, 10, 10 }, MeterFormat.Smooth(new double[] { 10, 0, 20, 10 }, window: 3));
+        Assert.Empty(MeterFormat.Smooth(Array.Empty<double>()));
+        Assert.Equal(new double[] { 4, 2 }, MeterFormat.Smooth(new double[] { 4, 2 }, window: 0));
+    }
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(-5, 0)]
+    [InlineData(double.NaN, 0)]
+    [InlineData(1, 1)]
+    [InlineData(1.2, 2)]
+    [InlineData(2300, 2500)]
+    [InlineData(4100, 5000)]
+    [InlineData(5000, 5000)]
+    [InlineData(7200, 10000)]
+    public void Nice_ceiling_rounds_up_to_readable_steps(double value, double expected)
+    {
+        Assert.Equal(expected, MeterFormat.NiceCeiling(value), 6);
+    }
+
+    [Fact]
+    public void Fight_label_shows_time_duration_damage_and_fame()
+    {
+        var start = new DateTime(2026, 11, 28, 20, 14, 0, DateTimeKind.Local);
+        var fight = new FightDetail(Guid.NewGuid(), start, TimeSpan.FromSeconds(92), 1_200_000, 0, 0, Array.Empty<PlayerDetail>());
+        Assert.Equal("20:14 · 1:32 · 1,2M", MeterFormat.FightLabel(fight));
+        Assert.Equal("20:14 · 1:32 · 1,2M · 3,5k fame", MeterFormat.FightLabel(fight with { Fame = 3500 }));
+        Assert.Equal("— · 0:00 · 0", MeterFormat.FightLabel(FightDetail.Empty));
+    }
 }

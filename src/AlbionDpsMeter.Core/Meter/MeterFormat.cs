@@ -25,6 +25,39 @@ public static class MeterFormat
 
     public static string Percent(double share) => Math.Round(share * 100).ToString("0", French) + " %";
 
+    /// <summary>Moyenne glissante sur les <paramref name="window"/> dernières secondes (courbe DPS lisible).</summary>
+    public static double[] Smooth(IReadOnlyList<double> perSecond, int window = 5)
+    {
+        window = Math.Max(1, window);
+        var result = new double[perSecond.Count];
+        var sum = 0.0;
+        for (var i = 0; i < perSecond.Count; i++)
+        {
+            sum += perSecond[i];
+            if (i >= window) sum -= perSecond[i - window];
+            result[i] = sum / Math.Min(i + 1, window);
+        }
+        return result;
+    }
+
+    /// <summary>Haut d'axe lisible, arrondi vers le haut : 1, 2, 2,5, 5 × 10ⁿ (0 si rien à afficher).</summary>
+    public static double NiceCeiling(double value)
+    {
+        if (value <= 0 || double.IsNaN(value) || double.IsInfinity(value)) return 0;
+        var magnitude = Math.Pow(10, Math.Floor(Math.Log10(value)));
+        foreach (var step in new[] { 1, 2, 2.5, 5 })
+            if (step * magnitude >= value * (1 - 1e-12)) return step * magnitude;
+        return 10 * magnitude;
+    }
+
+    /// <summary>Libellé d'un combat de l'historique : « 20:14 · 1:32 · 1,2M » (heure locale, durée, dégâts).</summary>
+    public static string FightLabel(FightDetail fight)
+    {
+        var start = fight.Start is { } s ? s.ToLocalTime().ToString("HH:mm", French) : "—";
+        var label = $"{start} · {Duration(fight.Duration)} · {Compact(fight.TotalDamage)}";
+        return fight.Fame > 0 ? $"{label} · {Compact(fight.Fame)} fame" : label;
+    }
+
     /// <summary>Résumé texte (bloc de code Discord), limité aux <paramref name="top"/> premiers.</summary>
     public static string Summary(MeterSnapshot snapshot, MeterSort sort, int top = 10)
     {

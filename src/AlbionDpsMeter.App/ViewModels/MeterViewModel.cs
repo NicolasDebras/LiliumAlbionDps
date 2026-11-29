@@ -24,25 +24,55 @@ public sealed class MeterViewModel : ObservableObject, IDisposable
     private string _status = "Démarrage de la capture…";
     private bool _hasError;
     private bool _isEmpty = true;
+    private string _fame = "";
+    private int _tick;
 
     public MeterViewModel(AppSettings settings)
     {
         _settings = settings;
         _meter.AutoResetAfter = settings.AutoResetSeconds > 0 ? TimeSpan.FromSeconds(settings.AutoResetSeconds) : null;
         _diagnostic.Enabled = settings.Diagnostic;
+        Detail = new DetailViewModel(_meter, LoadSpells());
 
-        ResetCommand = new RelayCommand(_meter.Reset);
+        ResetCommand = new RelayCommand(() =>
+        {
+            _meter.Reset();
+            Refresh();
+        });
         CopyCommand = new RelayCommand(CopySummary);
         OpenFolderCommand = new RelayCommand(() => Process.Start(new ProcessStartInfo(AppPaths.Folder) { UseShellExecute = true }));
+        ShowCompactCommand = new RelayCommand(() => IsCompact = true);
+        ShowMainCommand = new RelayCommand(() => IsCompact = false);
 
-        _timer = new DispatcherTimer(TimeSpan.FromMilliseconds(250), DispatcherPriority.Background, (_, _) => Refresh(), Dispatcher.CurrentDispatcher);
+        _timer = new DispatcherTimer(TimeSpan.FromMilliseconds(250), DispatcherPriority.Background, (_, _) => Tick(), Dispatcher.CurrentDispatcher);
     }
 
     public ObservableCollection<PlayerRowViewModel> Rows { get; } = new();
 
+    /// <summary>Page principale (tableau détaillé, sorts, courbe, historique, fame).</summary>
+    public DetailViewModel Detail { get; }
+
     public ICommand ResetCommand { get; }
     public ICommand CopyCommand { get; }
     public ICommand OpenFolderCommand { get; }
+    public ICommand ShowCompactCommand { get; }
+    public ICommand ShowMainCommand { get; }
+
+    /// <summary>Mode compact (overlay en jeu) ou page principale ; l'appli affiche la fenêtre correspondante.</summary>
+    public bool IsCompact
+    {
+        get => _settings.CompactMode;
+        set
+        {
+            if (_settings.CompactMode == value) return;
+            _settings.CompactMode = value;
+            Raise();
+            Refresh();
+        }
+    }
+
+    /// <summary>Fame de la session pour la barre de statut du mode compact (vide tant qu'aucune fame).</summary>
+    public string Fame { get => _fame; private set => Set(ref _fame, value); }
 
     public string Duration { get => _duration; private set => Set(ref _duration, value); }
     public string Total { get => _total; private set => Set(ref _total, value); }
@@ -135,6 +165,7 @@ public sealed class MeterViewModel : ObservableObject, IDisposable
             }
         });
 
+        Refresh();
         _timer.Start();
     }
 
@@ -146,7 +177,35 @@ public sealed class MeterViewModel : ObservableObject, IDisposable
         Refresh();
     }
 
+    /// <summary>Spells.json de l'utilisateur s'il existe (mise à jour sans recompiler), sinon celui embarqué.</summary>
+    private static SpellCatalog LoadSpells()
+    {
+        var user = SpellCatalog.Load(AppPaths.Spells);
+        if (user.Count > 0) return user;
+        return SpellCatalog.Load(typeof(MeterViewModel).Assembly.GetManifestResourceStream("spells.json"));
+    }
+
+    /// <summary>250 ms : seule la vue visible est recalculée ; la page principale toutes les 500 ms.</summary>
+    private void Tick()
+    {
+        _tick++;
+        if (IsCompact || _tick % 2 == 0) Refresh();
+    }
+
     private void Refresh()
+    {
+        var now = DateTime.UtcNow;
+        var fame = _meter.Fame(now);
+        Fame = fame.Session > 0 ? $"{MeterFormat.Compact(fame.Session)} fame · {MeterFormat.Compact(fame.PerHour)}/h" : "";
+
+        if (!IsCompact) Detail.Refresh(now);
+        else RefreshCompact();
+
+        if (!HasError && _meter.LocalPlayerName is { } me && _capture is not null && _capture.OpenedDeviceCount > 0)
+            Status = $"{me} · {_capture.OpenedDeviceCount} interface(s)" + (_settings.Diagnostic ? " · diagnostic" : "");
+    }
+
+    private void RefreshCompact()
     {
         var snapshot = _meter.Snapshot(_settings.Sort, _settings.OnlyMe);
         var heal = _settings.Sort == MeterSort.Heal;
@@ -162,9 +221,6 @@ public sealed class MeterViewModel : ObservableObject, IDisposable
             Rows[i].Update(i + 1, snapshot.Players[i], _settings.Sort, best);
         }
         while (Rows.Count > snapshot.Players.Count) Rows.RemoveAt(Rows.Count - 1);
-
-        if (!HasError && _meter.LocalPlayerName is { } me && _capture is not null && _capture.OpenedDeviceCount > 0)
-            Status = $"{me} · {_capture.OpenedDeviceCount} interface(s)" + (_settings.Diagnostic ? " · diagnostic" : "");
     }
 
     private void CopySummary()
