@@ -4,7 +4,7 @@ DPS meter pour **Albion Online** (client lourd Windows, WPF / .NET 8) au thème 
 
 - **Page principale** : tableau complet par joueur (dégâts, DPS, soins, HPS, parts, dégâts et soins reçus, coups,
   moyenne, plus gros coup), répartition **par sort** et **courbe dans le temps** du joueur sélectionné,
-  **historique** des 10 derniers combats et **fame** gagnée (combat, session, fame/heure).
+  **historique** des 10 derniers combats et **fame** gagnée (combat, cumulée depuis le lancement, fame/heure).
 - **Mode compact** : la petite fenêtre par-dessus le jeu, qui classe les joueurs par dégâts ou par soins
   et copie un résumé à coller sur Discord.
 
@@ -69,7 +69,7 @@ Page principale : « Tableau / Graphique » au-dessus des joueurs. **Graphique**
 un clic sur la légende masque une courbe, le survol affiche les valeurs de chacun à cette seconde (8 courbes au plus,
 les autres restent dans le tableau). En **Tableau**, cliquer un en-tête de colonne pour trier, une ligne pour voir les sorts et la courbe (DPS et HPS,
 moyenne sur 5 s) de ce joueur, un combat à gauche pour revoir un combat archivé. Le bouton image de la carte « Sorts »
-(ou ⚙ → « Icônes des sorts ») affiche l'icône de chaque sort. La fame de session se remet à zéro
+(ou ⚙ → « Icônes des sorts ») affiche l'icône de chaque sort. La fame cumulée (depuis le lancement) se remet à zéro
 avec le bouton ⟲ de la tuile fame (elle n'est pas effacée par « Nouveau combat »).
 
 Pour déplacer une fenêtre, glisser sa barre de titre. Pour la redimensionner, tirer le coin inférieur droit.
