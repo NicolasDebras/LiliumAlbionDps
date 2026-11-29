@@ -50,6 +50,28 @@ public class SpellCatalogTests
         Assert.Equal(new[] { "Passive A", "Fireball", "Toggle", "NO_NAME" }, entries.Select(e => e.En));
     }
 
+    // Vu en jeu : un sort canalisé (activespell avec un <channelingspell> direct) occupe deux index.
+    private const string ChannelingXml = """
+        <spells>
+          <activespell uniquename="ICESHARD" />
+          <activespell uniquename="FROST_TARGETED_CHANNEL">
+            <channelingspell channeltime="3"><dummy /></channelingspell>
+          </activespell>
+          <activespell uniquename="NOT_CHANNELED"><deeper><channelingspell /></deeper></activespell>
+          <activespell uniquename="FROST_TARGETED_CHANNEL_EFFECT" />
+        </spells>
+        """;
+
+    [Fact]
+    public void Channeled_spells_take_two_indexes()
+    {
+        var spells = SpellCatalogBuilder.ReadSpells(new StringReader(ChannelingXml));
+        Assert.Equal(
+            new[] { "ICESHARD", "FROST_TARGETED_CHANNEL", "FROST_TARGETED_CHANNEL", "NOT_CHANNELED", "FROST_TARGETED_CHANNEL_EFFECT" },
+            spells.Select(s => s.Id));
+        Assert.Equal(new[] { 0, 1, 2, 3, 4 }, spells.Select(s => s.Index));
+    }
+
     [Fact]
     public void Catalog_names_and_fallbacks()
     {

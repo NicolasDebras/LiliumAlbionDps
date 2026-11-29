@@ -118,7 +118,8 @@ l'aviez modifié).
 
 Les noms (français, sinon anglais) sont embarqués dans l'exe, générés depuis les fichiers du jeu extraits par
 [ao-bin-dumps](https://github.com/ao-data/ao-bin-dumps) (`spells.xml` + `localization.xml`). L'index envoyé par le jeu
-est la position du sort dans `spells.xml`, tous types confondus. Après un patch :
+est la position du sort dans `spells.xml`, tous types confondus, un sort canalisé (`<channelingspell>`) comptant pour
+deux (sinon les noms se décalent au fil du fichier). Après un patch :
 
 ```
 dotnet run --project tools/SpellsGen     # régénère src/AlbionDpsMeter.App/Data/spells.json

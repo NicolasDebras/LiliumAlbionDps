@@ -82,7 +82,11 @@ public static class SpellCatalogBuilder
         XmlResolver = null,
     };
 
-    /// <summary>Sorts dans l'ordre du document, tous types confondus : (index, id, tag de nom).</summary>
+    /// <summary>
+    /// Sorts dans l'ordre du document, tous types confondus : (index, id, tag de nom). Un sort actif qui contient
+    /// un <c>&lt;channelingspell&gt;</c> direct (sort canalisé) occupe <b>deux</b> index d'affilée, comme dans le jeu
+    /// (vérifié en jeu : sans ça, l'écart grandit au fil du fichier, ~55 vers l'index 3300).
+    /// </summary>
     public static List<(int Index, string Id, string NameTag)> ReadSpells(TextReader spellsXml)
     {
         var spells = new List<(int, string, string)>();
@@ -94,9 +98,24 @@ public static class SpellCatalogBuilder
             if (reader.NodeType != XmlNodeType.Element || reader.Depth != depth || !SpellElements.Contains(reader.LocalName)) continue;
             var id = reader.GetAttribute("uniquename") ?? "";
             var tag = reader.GetAttribute("namelocatag");
-            spells.Add((spells.Count, id, string.IsNullOrEmpty(tag) ? $"@SPELLS_{id}" : tag));
+            var nameTag = string.IsNullOrEmpty(tag) ? $"@SPELLS_{id}" : tag;
+            spells.Add((spells.Count, id, nameTag));
+            if (reader.LocalName == "activespell" && HasChannelingChild(reader)) spells.Add((spells.Count, id, nameTag));
         }
         return spells;
+    }
+
+    /// <summary>L'élément courant a-t-il un enfant direct <c>channelingspell</c> ? Laisse le lecteur sur sa fin.</summary>
+    private static bool HasChannelingChild(XmlReader reader)
+    {
+        if (reader.IsEmptyElement) return false;
+        var found = false;
+        using var subtree = reader.ReadSubtree();
+        subtree.Read(); // l'élément lui-même
+        while (subtree.Read())
+            if (subtree.NodeType == XmlNodeType.Element && subtree.Depth == 1 && subtree.LocalName == "channelingspell")
+                found = true;
+        return found;
     }
 
     /// <summary>Textes FR / EN des tags demandés, lus en flux (le fichier fait des dizaines de Mo).</summary>
