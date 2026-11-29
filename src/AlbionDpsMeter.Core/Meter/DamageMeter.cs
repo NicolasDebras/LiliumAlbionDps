@@ -126,15 +126,24 @@ public sealed class DamageMeter
     }
 
     /// <summary>
+    /// Le jeu présente parfois un joueur déjà présent dans la nouvelle zone juste <em>avant</em> de confirmer
+    /// l'arrivée (réponse Join, vu en jeu : quelques millisecondes avant) : un joueur vu dans ce délai est gardé.
+    /// </summary>
+    public static readonly TimeSpan ZoneChangeGrace = TimeSpan.FromSeconds(2);
+
+    /// <summary>
     /// Arrivée dans une nouvelle zone (réponse Join) : les ids d'objets de l'ancienne zone ne veulent plus rien dire.
     /// On oublie l'annuaire des joueurs et les coups en attente, sinon un mob de la nouvelle zone pourrait hériter
-    /// de l'id d'un joueur de l'ancienne. Les statistiques (par nom) sont conservées.
+    /// de l'id d'un joueur de l'ancienne. Les statistiques (par nom) sont conservées. Avec <paramref name="now"/>,
+    /// les joueurs présentés dans les <see cref="ZoneChangeGrace"/> précédentes sont gardés : ils sont de la nouvelle zone.
     /// </summary>
-    public void ChangeZone()
+    public void ChangeZone(DateTime? now = null)
     {
         lock (_lock)
         {
-            _players.Clear();
+            foreach (var (id, info) in _players.ToList())
+                if (now is null || info.SeenAt is not { } seen || now.Value - seen > ZoneChangeGrace)
+                    _players.Remove(id);
             _pending.Clear();
             _localId = null;
         }
@@ -155,11 +164,12 @@ public sealed class DamageMeter
         }
     }
 
-    public void RegisterPlayer(long objectId, string name, string? guild = null)
+    /// <param name="seenAt">Heure de réception : voir <see cref="ChangeZone"/>.</param>
+    public void RegisterPlayer(long objectId, string name, string? guild = null, DateTime? seenAt = null)
     {
         lock (_lock)
         {
-            _players[objectId] = new PlayerInfo(name, string.IsNullOrEmpty(guild) ? null : guild);
+            _players[objectId] = new PlayerInfo(name, string.IsNullOrEmpty(guild) ? null : guild, seenAt);
             ReplayPendingLocked(objectId);
         }
     }
@@ -413,7 +423,7 @@ public sealed class DamageMeter
         return values;
     }
 
-    private sealed record PlayerInfo(string Name, string? Guild);
+    private sealed record PlayerInfo(string Name, string? Guild, DateTime? SeenAt = null);
 
     private sealed record PendingHit(long TargetId, double HealthChange, DateTime Timestamp, int? SpellIndex, bool TargetCounted);
 

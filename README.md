@@ -27,7 +27,9 @@ Seuls les auteurs connus comme **joueurs** sont comptés : les mobs ne figurent 
 (mais les dégâts qu'ils infligent aux joueurs comptent dans « Reçus »).
 Un soin compte quelle que soit la cible (allié, mannequin de soin…) ; les dégâts qu'un joueur s'inflige lui-même ne comptent pas.
 Les stats suivent le **nom** du joueur, pas son id, qui change à chaque zone (l'annuaire id → nom repart de zéro
-à chaque zone, pour qu'un mob ne récupère pas l'id d'un joueur de la zone précédente).
+à chaque zone, pour qu'un mob ne récupère pas l'id d'un joueur de la zone précédente). Le jeu présente parfois un
+joueur déjà présent dans la nouvelle zone juste avant de confirmer l'arrivée : un joueur vu dans les 2 secondes
+qui précèdent est gardé.
 
 Le jeu ne donne le nom d'un joueur qu'à l'arrivée dans une zone ou quand il entre dans le champ de vision.
 Les coups d'un auteur pas encore identifié sont donc **mis en attente** et lui sont rendus dès qu'il est reconnu

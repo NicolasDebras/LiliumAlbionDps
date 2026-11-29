@@ -53,7 +53,7 @@ public sealed class AlbionMessageRouter : IPhotonListener
 
         var id = AsLong(Get(p, _codes.Join.ObjectId));
         if (id is null || Get(p, _codes.Join.Name) is not string name || name.Length == 0) return;
-        _meter.ChangeZone(); // nouveaux ids d'objets : l'annuaire de l'ancienne zone est périmé
+        _meter.ChangeZone(_clock()); // nouveaux ids d'objets : l'annuaire de l'ancienne zone est périmé
         _meter.SetLocalPlayer(id.Value, name, Guid(Get(p, _codes.Join.Guid)));
         ZoneJoined?.Invoke(name);
     }
@@ -192,6 +192,6 @@ public sealed class AlbionMessageRouter : IPhotonListener
         var nc = _codes.NewCharacter;
         var id = AsLong(Get(p, nc.ObjectId));
         if (id is null || Get(p, nc.Name) is not string name || name.Length == 0) return;
-        _meter.RegisterPlayer(id.Value, name, Get(p, nc.Guild) as string);
+        _meter.RegisterPlayer(id.Value, name, Get(p, nc.Guild) as string, _clock());
     }
 }

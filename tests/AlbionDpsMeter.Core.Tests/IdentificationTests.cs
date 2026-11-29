@@ -92,6 +92,45 @@ public class IdentificationTests
     }
 
     [Fact]
+    public void Player_presented_just_before_the_join_response_is_kept()
+    {
+        // Ordre vu en jeu : NewCharacter du joueur déjà dans la nouvelle zone, puis la réponse Join (même rafale).
+        var now = T0;
+        var codes = new AlbionCodes();
+        var meter = new DamageMeter();
+        var router = new AlbionMessageRouter(codes, meter, () => now);
+        void NewCharacter(long id, string name) => router.OnEvent(new PhotonEvent(1, new Dictionary<byte, object?>
+        {
+            [codes.EventCodeParameter] = (short)codes.NewCharacterEvent,
+            [codes.NewCharacter.ObjectId] = id,
+            [codes.NewCharacter.Name] = name,
+        }));
+        void Join(long id) => router.OnResponse(new PhotonResponse(1, 0, null, new Dictionary<byte, object?>
+        {
+            [codes.OperationCodeParameter] = (short)codes.JoinOperation,
+            [codes.Join.ObjectId] = id,
+            [codes.Join.Name] = "Nico",
+        }));
+
+        Join(1);
+        NewCharacter(5, "Ancien"); // vu dans l'ancienne zone, bien avant de la quitter
+        now = T0.AddMinutes(2);
+        NewCharacter(146, "Stg");  // déjà dans la nouvelle zone : présenté avant la confirmation
+        now = now.AddMilliseconds(2);
+        Join(202);
+        now = now.AddMilliseconds(500);
+        NewCharacter(248, "Coskko");
+
+        meter.RecordHealthChange(900, 146, -300, now);
+        meter.RecordHealthChange(900, 248, -200, now);
+        meter.RecordHealthChange(900, 5, -100, now); // 5 = un mob de la nouvelle zone, plus « Ancien »
+
+        var names = meter.Snapshot().Players.Select(p => p.Name).ToList();
+        Assert.Equal(new[] { "Stg", "Coskko" }, names);
+        Assert.Equal(1, meter.PendingHitCount);
+    }
+
+    [Fact]
     public void Needs_zone_change_until_local_player_is_known()
     {
         var meter = new DamageMeter();
