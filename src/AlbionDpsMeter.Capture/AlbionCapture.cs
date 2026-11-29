@@ -17,22 +17,52 @@ public sealed class AlbionCapture : IDisposable
     private readonly PhotonPacketParser _parser;
     private readonly object _parserLock = new();
     private readonly List<ILiveDevice> _devices = new();
+    private readonly object _devicesLock = new();
+    private long _lastPacketTicks;
 
     public AlbionCapture(IPhotonListener listener) => _parser = new PhotonPacketParser(listener);
 
     public event Action<Exception>? Error;
 
-    public int OpenedDeviceCount => _devices.Count;
+    public int OpenedDeviceCount { get { lock (_devicesLock) return _devices.Count; } }
 
     public int MalformedCount { get { lock (_parserLock) return _parser.MalformedCount; } }
+
+    /// <summary>Heure (UTC) du dernier paquet du jeu reçu, null si aucun depuis l'ouverture.</summary>
+    public DateTime? LastPacketUtc
+    {
+        get
+        {
+            var ticks = Interlocked.Read(ref _lastPacketTicks);
+            return ticks == 0 ? null : new DateTime(ticks, DateTimeKind.Utc);
+        }
+    }
 
     /// <summary>Ouvre toutes les interfaces disponibles. Lève une exception si aucune ne l'est (Npcap absent…).</summary>
     public void Start()
     {
+        lock (_devicesLock) Open(() => CaptureDeviceList.Instance);
+    }
+
+    /// <summary>
+    /// Ferme puis rouvre toutes les interfaces, avec une liste relue (celle en cache est périmée) : après une veille
+    /// ou une reconnexion, la carte réseau a été recréée et les anciennes interfaces ne reçoivent plus rien.
+    /// </summary>
+    public void Restart()
+    {
+        lock (_devicesLock)
+        {
+            CloseAll();
+            Open(CaptureDeviceList.New);
+        }
+    }
+
+    private void Open(Func<CaptureDeviceList> list)
+    {
         CaptureDeviceList devices;
         try
         {
-            devices = CaptureDeviceList.Instance;
+            devices = list();
         }
         catch (Exception ex) when (ex is DllNotFoundException or PcapException or TypeInitializationException)
         {
@@ -68,6 +98,7 @@ public sealed class AlbionCapture : IDisposable
             var packet = Packet.ParsePacket(raw.LinkLayerType, raw.Data);
             var udp = packet.Extract<UdpPacket>();
             if (udp?.PayloadData is not { Length: > 0 } payload) return;
+            Interlocked.Exchange(ref _lastPacketTicks, DateTime.UtcNow.Ticks);
 
             // Plusieurs interfaces peuvent appeler en parallèle : le parseur (fragments) n'est pas thread-safe.
             lock (_parserLock) _parser.ReceivePacket(payload);
@@ -78,7 +109,7 @@ public sealed class AlbionCapture : IDisposable
         }
     }
 
-    public void Dispose()
+    private void CloseAll()
     {
         foreach (var device in _devices)
         {
@@ -89,10 +120,15 @@ public sealed class AlbionCapture : IDisposable
             }
             catch
             {
-                // fermeture au mieux
+                // fermeture au mieux (interface disparue pendant la veille…)
             }
             device.OnPacketArrival -= OnPacketArrival;
         }
         _devices.Clear();
+    }
+
+    public void Dispose()
+    {
+        lock (_devicesLock) CloseAll();
     }
 }

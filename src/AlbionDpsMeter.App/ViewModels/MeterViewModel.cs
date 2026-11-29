@@ -1,5 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
+using System.Net.NetworkInformation;
+using Microsoft.Win32;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Threading;
@@ -18,6 +20,8 @@ public sealed class MeterViewModel : ObservableObject, IDisposable
     private readonly DiagnosticLog _diagnostic = new();
     private readonly DispatcherTimer _timer;
     private AlbionCapture? _capture;
+    /// <summary>Relance de l'écoute différée (la carte réseau met quelques secondes à revenir après une veille).</summary>
+    private DispatcherTimer? _restartTimer;
     private AlbionMessageRouter? _router;
 
     private string _duration = "0:00";
@@ -256,6 +260,12 @@ public sealed class MeterViewModel : ObservableObject, IDisposable
             }
         });
 
+        // Après une veille ou un changement de réseau, les interfaces ouvertes ne reçoivent plus rien : on les rouvre.
+        _restartTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+        _restartTimer.Tick += (_, _) => RestartCapture();
+        SystemEvents.PowerModeChanged += OnPowerModeChanged;
+        NetworkChange.NetworkAddressChanged += OnNetworkChanged;
+
         Refresh();
         _timer.Start();
 
@@ -408,6 +418,44 @@ public sealed class MeterViewModel : ObservableObject, IDisposable
         }
     }
 
+    private void OnPowerModeChanged(object? sender, PowerModeChangedEventArgs e)
+    {
+        if (e.Mode == PowerModes.Resume) Dispatch(ScheduleCaptureRestart);
+    }
+
+    private void OnNetworkChanged(object? sender, EventArgs e) => Dispatch(ScheduleCaptureRestart);
+
+    /// <summary>Plusieurs signaux arrivent en rafale au réveil : une seule relance, 5 s après le dernier.</summary>
+    private void ScheduleCaptureRestart()
+    {
+        if (_restartTimer is null) return;
+        _restartTimer.Stop();
+        _restartTimer.Start();
+    }
+
+    private void RestartCapture()
+    {
+        _restartTimer?.Stop();
+        if (_capture is not { } capture) return;
+        Task.Run(() =>
+        {
+            try
+            {
+                capture.Restart();
+                Dispatch(() =>
+                {
+                    HasError = false;
+                    Status = $"Écoute relancée (réseau changé) sur {capture.OpenedDeviceCount} interface(s)";
+                });
+            }
+            catch (Exception ex)
+            {
+                AppPaths.LogError(ex);
+                Dispatch(() => ShowError(ex.Message));
+            }
+        });
+    }
+
     private void ShowError(string message)
     {
         HasError = true;
@@ -419,6 +467,9 @@ public sealed class MeterViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         _timer.Stop();
+        _restartTimer?.Stop();
+        SystemEvents.PowerModeChanged -= OnPowerModeChanged;
+        NetworkChange.NetworkAddressChanged -= OnNetworkChanged;
         _capture?.Dispose();
         _diagnostic.Dispose();
         _updater.Dispose();

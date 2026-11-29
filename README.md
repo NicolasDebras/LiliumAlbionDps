@@ -35,9 +35,11 @@ dans la même zone.
 
 **Mon groupe** (activé par défaut) : seuls vos dégâts et ceux de votre groupe sont affichés, parts et totaux
 calculés sur le groupe. La composition vient des événements de groupe du jeu (`PartyJoined`, `PartyPlayerJoined`,
-`PartyPlayerLeft`, `PartyDisbanded`, et `PartyPlayerUpdated` qui permet de retrouver un groupe formé avant le
-lancement, sans le quitter ni le rejoindre). Si le jeu ne l'a pas encore signalé, la page principale le dit :
-passer sur « Tous » puis clic droit sur un joueur → « Ajouter à mon groupe ». Seul, votre groupe, c'est vous.
+`PartyPlayerLeft`, `PartyDisbanded`, `PartyPlayerUpdated`). Le jeu ne renvoie **pas** la liste du groupe à un
+changement de zone : un groupe formé avant le lancement du meter est retrouvé grâce aux événements que le jeu envoie
+régulièrement pour chaque membre présent (`PartyMemberSeenEvents`), en quelques secondes, sans quitter le groupe ni
+déco/reco. En attendant, la page principale le dit : passer sur « Tous » puis clic droit sur un joueur → « Ajouter à
+mon groupe ». Seul, votre groupe, c'est vous.
 
 ## Installation
 
@@ -101,8 +103,13 @@ Mêmes vérifications pour :
   doit afficher leurs noms. Un sort affiché « Sort #n » est absent du catalogue, « Attaque auto » = coups sans sort (attaques automatiques).
 - **Fame** (`UpdateFameEvent`, 72 par défaut, et `Fame` : `FameGained`, `TotalFame`, `PremiumBonus` (+50 %), `SatchelFame`,
   `Scale` = 10000 car le jeu envoie la fame en virgule fixe) : tuer un mob et comparer avec le gain affiché en jeu.
-- **Groupe** (`PartyJoinedEvent` 212, `PartyDisbandedEvent` 213, `PartyPlayerJoinedEvent` 214, `PartyPlayerLeftEvent` 216,
-  `PartyPlayerUpdatedEvent` 221, index dans `Party`) : inviter puis exclure quelqu'un, la colonne « groupe » doit suivre.
+- **Groupe** (`PartyJoinedEvent` 230, `PartyDisbandedEvent` 231, `PartyPlayerJoinedEvent` 232, `PartyPlayerLeftEvent` 234,
+  `PartyPlayerUpdatedEvent` 239, `PartyMemberSeenEvents` [278], index dans `Party`) : inviter puis exclure quelqu'un,
+  la colonne « groupe » doit suivre ; lancer le meter déjà en groupe, les membres doivent apparaître en quelques secondes.
+
+`albion-codes.json` porte une `Revision` : quand une nouvelle version de l'appli change les valeurs par défaut, un
+fichier plus ancien est remplacé au lancement (l'ancien est gardé en `albion-codes.json.bak`, à recopier si vous
+l'aviez modifié).
 
 ### Noms des sorts : `spells.json`
 

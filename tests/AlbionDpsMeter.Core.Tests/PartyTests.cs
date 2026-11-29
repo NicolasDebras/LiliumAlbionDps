@@ -99,6 +99,51 @@ public class PartyTests
     }
 
     [Fact]
+    public void Member_seen_events_rebuild_a_party_formed_before_launch()
+    {
+        var seen = _codes.PartyMemberSeenEvents[0];
+        Event(seen, new() { [0] = 77L, [_codes.Party.SeenName] = "Nico", [3] = true, [5] = 2550105L });
+        Assert.False(_meter.PartyDetected); // le joueur local seul ne fait pas un groupe
+
+        Event(seen, new() { [0] = 77L, [_codes.Party.SeenName] = "Alice", [3] = true, [5] = 2295095L });
+        Event(seen, new() { [0] = 131L, [1] = "@MOB_HERETIC_HEALER_VETERAN", [_codes.Party.SeenName] = "Bob", [4] = 2005, [5] = 1L });
+        Fight();
+
+        Assert.True(_meter.PartyDetected);
+        Assert.Equal(new[] { "Bob", "Alice", "Nico" }, _meter.Snapshot(partyOnly: true).Players.Select(p => p.Name));
+    }
+
+    [Fact]
+    public void Leaving_the_party_myself_clears_it()
+    {
+        _meter.SetLocalPlayer(1, "Nico", Convert.ToHexString(G(1)));
+        Event(_codes.PartyJoinedEvent, new() { [_codes.Party.JoinedNames] = new[] { "Alice", "Bob", "Nico" }, [_codes.Party.JoinedGuids] = G(2).Concat(G(3)).Concat(G(1)).ToArray() });
+        Assert.Equal(3, _meter.PartyMembers.Count);
+
+        Event(_codes.PartyPlayerLeftEvent, new() { [0] = 27885, [_codes.Party.PlayerGuid] = G(1) });
+        Assert.False(_meter.PartyDetected);
+        Assert.Equal(new[] { "Nico" }, _meter.PartyMembers);
+    }
+
+    [Fact]
+    public void Leaving_a_party_found_by_name_is_recognised_by_my_guid_from_join()
+    {
+        // Groupe retrouvé par les noms (pas de guid connu pour les membres) ; mon guid vient de la réponse Join.
+        _router.OnResponse(new PhotonResponse(1, 0, null, new Dictionary<byte, object?>
+        {
+            [_codes.OperationCodeParameter] = (short)_codes.JoinOperation,
+            [_codes.Join.ObjectId] = 1L,
+            [_codes.Join.Guid] = G(9),
+            [_codes.Join.Name] = "Nico",
+        }));
+        Event(_codes.PartyMemberSeenEvents[0], new() { [_codes.Party.SeenName] = "Alice" });
+        Assert.True(_meter.PartyDetected);
+
+        Event(_codes.PartyPlayerLeftEvent, new() { [_codes.Party.PlayerGuid] = G(9) });
+        Assert.False(_meter.PartyDetected);
+    }
+
+    [Fact]
     public void Members_can_be_added_and_removed_by_hand_and_survive_zone_changes()
     {
         _meter.AddPartyMember("Random");

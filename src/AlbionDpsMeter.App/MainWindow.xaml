@@ -282,7 +282,7 @@
               <Border DockPanel.Dock="Top" Margin="6,0,2,6" Padding="10,6" CornerRadius="8" Background="{StaticResource LilacSoft}"
                       Visibility="{Binding Detail.PartyMissing, Converter={StaticResource BoolToVisibility}}">
                 <TextBlock FontSize="11.5" TextWrapping="Wrap" Foreground="{StaticResource Text}"
-                           Text="Groupe pas encore signalé par le jeu : les autres joueurs sont masqués. Passe sur « Tous » puis clic droit sur un joueur → « Ajouter à mon groupe », ou change de zone pour que le jeu renvoie le groupe." />
+                           Text="Groupe pas encore repéré : les autres joueurs sont masqués. Il se retrouve tout seul dès que le jeu donne des nouvelles des membres (quelques secondes en combat). Sinon, passe sur « Tous » puis clic droit sur un joueur → « Ajouter à mon groupe »." />
               </Border>
             <Grid>
               <!-- Vue graphique : une courbe par joueur, superposées -->

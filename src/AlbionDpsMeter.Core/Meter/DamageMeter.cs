@@ -29,6 +29,7 @@ public sealed class DamageMeter
     private Fight _fight = new();
     private long? _localId;
     private string? _localName;
+    private string? _localGuid;
     private double _sessionFame;
     private DateTime? _sessionFameStart;
 
@@ -101,12 +102,21 @@ public sealed class DamageMeter
         lock (_lock) _party.Remove(name);
     }
 
-    /// <summary>Un membre quitte le groupe : le jeu ne donne que son guid.</summary>
+    /// <summary>
+    /// Un membre quitte le groupe : le jeu ne donne que son guid. Si c'est le joueur local, c'est lui qui part :
+    /// il n'a plus de groupe.
+    /// </summary>
     public void RemovePartyMemberByGuid(string guid)
     {
         lock (_lock)
         {
-            foreach (var name in _party.Where(kv => kv.Value == guid).Select(kv => kv.Key).ToList()) _party.Remove(name);
+            var leaving = _party.Where(kv => kv.Value == guid).Select(kv => kv.Key).ToList();
+            if ((_localGuid is not null && guid == _localGuid) || (_localName is { } me && leaving.Contains(me, StringComparer.Ordinal)))
+            {
+                _party.Clear();
+                return;
+            }
+            foreach (var name in leaving) _party.Remove(name);
         }
     }
 
@@ -130,13 +140,16 @@ public sealed class DamageMeter
         }
     }
 
-    public void SetLocalPlayer(long objectId, string name)
+    /// <param name="guid">Guid du personnage (hexa), pour reconnaître son propre départ du groupe.</param>
+    public void SetLocalPlayer(long objectId, string name, string? guid = null)
     {
         lock (_lock)
         {
             if (_localId is { } previous && previous != objectId) _players.Remove(previous);
             _localId = objectId;
+            if (_localName != name) _localGuid = null;
             _localName = name;
+            _localGuid = guid ?? _localGuid;
             _players[objectId] = new PlayerInfo(name, _players.GetValueOrDefault(objectId)?.Guild);
             ReplayPendingLocked(objectId);
         }

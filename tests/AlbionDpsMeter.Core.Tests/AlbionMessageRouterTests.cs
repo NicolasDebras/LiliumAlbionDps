@@ -149,12 +149,37 @@ public class AlbionMessageRouterTests
         {
             Assert.Equal(6, AlbionCodes.LoadOrCreate(path).HealthUpdateEvent);
             Assert.True(File.Exists(path));
-            File.WriteAllText(path, """{ "HealthUpdateEvent": 12 }""");
+            File.WriteAllText(path, $$"""{ "Revision": {{AlbionCodes.CurrentRevision}}, "HealthUpdateEvent": 12 }""");
             Assert.Equal(12, AlbionCodes.LoadOrCreate(path).HealthUpdateEvent);
         }
         finally
         {
             File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void Codes_file_from_an_older_revision_is_replaced_and_backed_up()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"albion-codes-{Guid.NewGuid():N}.json");
+        try
+        {
+            // Fichier écrit par une ancienne version : anciens codes de groupe, pas de révision.
+            File.WriteAllText(path, """{ "PartyJoinedEvent": 212, "HealthUpdateEvent": 12 }""");
+            var codes = AlbionCodes.LoadOrCreate(path);
+            Assert.Equal(new AlbionCodes().PartyJoinedEvent, codes.PartyJoinedEvent);
+            Assert.Equal(6, codes.HealthUpdateEvent);
+            Assert.Contains("212", File.ReadAllText(path + ".bak"));
+            Assert.Equal(AlbionCodes.CurrentRevision, AlbionCodes.FromJson(File.ReadAllText(path)).Revision);
+
+            // Une fois à jour, le fichier n'est plus touché.
+            File.WriteAllText(path, $$"""{ "Revision": {{AlbionCodes.CurrentRevision}}, "PartyJoinedEvent": 999 }""");
+            Assert.Equal(999, AlbionCodes.LoadOrCreate(path).PartyJoinedEvent);
+        }
+        finally
+        {
+            File.Delete(path);
+            File.Delete(path + ".bak");
         }
     }
 

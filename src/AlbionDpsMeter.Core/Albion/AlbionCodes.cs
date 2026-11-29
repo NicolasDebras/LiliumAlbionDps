@@ -24,14 +24,30 @@ public sealed class AlbionCodes
     /// <summary>Fame gagnée par le joueur local (le jeu n'envoie pas celle des autres).</summary>
     public int UpdateFameEvent { get; set; } = 72;
 
+    /// <summary>
+    /// Révision des valeurs par défaut. Un <c>albion-codes.json</c> d'une révision plus ancienne est remplacé
+    /// (copie gardée en <c>.bak</c>) : sinon un fichier écrit par une ancienne version garderait des codes périmés.
+    /// </summary>
+    public int Revision { get; set; } = CurrentRevision;
+    public const int CurrentRevision = 2;
+
     // Groupe (party) : composition du groupe, pour le filtre « Mon groupe ».
+    // Vérifiés en jeu (novembre 2026) : 230 et 234. Les autres suivent le même décalage (+18) que ces deux-là.
     /// <summary>On rejoint ou crée un groupe : liste complète des membres.</summary>
-    public int PartyJoinedEvent { get; set; } = 212;
-    public int PartyDisbandedEvent { get; set; } = 213;
-    public int PartyPlayerJoinedEvent { get; set; } = 214;
-    public int PartyPlayerLeftEvent { get; set; } = 216;
+    public int PartyJoinedEvent { get; set; } = 230;
+    public int PartyDisbandedEvent { get; set; } = 231;
+    public int PartyPlayerJoinedEvent { get; set; } = 232;
+    /// <summary>Un membre quitte le groupe (guid) ; si c'est le joueur local, il n'a plus de groupe.</summary>
+    public int PartyPlayerLeftEvent { get; set; } = 234;
     /// <summary>Mise à jour d'un membre (nom en paramètre) : permet de retrouver un groupe déjà formé au lancement.</summary>
-    public int PartyPlayerUpdatedEvent { get; set; } = 221;
+    public int PartyPlayerUpdatedEvent { get; set; } = 239;
+
+    /// <summary>
+    /// Événements envoyés régulièrement pour chaque membre du groupe présent dans la zone (compteurs partagés,
+    /// crédits de kill), nom en paramètre <see cref="PartyParams.SeenName"/>. Le jeu ne renvoie pas la liste du
+    /// groupe à un changement de zone : c'est ce qui permet de retrouver un groupe formé avant le lancement du meter.
+    /// </summary>
+    public List<int> PartyMemberSeenEvents { get; set; } = [278];
 
     public HealthUpdateParams HealthUpdate { get; set; } = new();
     public NewCharacterParams NewCharacter { get; set; } = new();
@@ -59,6 +75,8 @@ public sealed class AlbionCodes
     public sealed class JoinParams
     {
         public byte ObjectId { get; set; } = 0;
+        /// <summary>Guid du personnage (16 octets) : reconnaître son propre départ du groupe.</summary>
+        public byte Guid { get; set; } = 1;
         public byte Name { get; set; } = 2;
     }
 
@@ -86,6 +104,8 @@ public sealed class AlbionCodes
         public byte PlayerName { get; set; } = 2;
         /// <summary>PartyPlayerUpdated : nom du membre.</summary>
         public byte UpdatedName { get; set; } = 0;
+        /// <summary><see cref="PartyMemberSeenEvents"/> : nom du membre.</summary>
+        public byte SeenName { get; set; } = 2;
     }
 
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -102,12 +122,35 @@ public sealed class AlbionCodes
 
     public string ToJson() => JsonSerializer.Serialize(this, JsonOptions);
 
-    /// <summary>Charge le fichier ; s'il n'existe pas, l'écrit avec les valeurs par défaut.</summary>
+    /// <summary>
+    /// Charge le fichier ; s'il n'existe pas, ou s'il date d'une révision plus ancienne des valeurs par défaut,
+    /// l'écrit avec les valeurs par défaut (l'ancien est gardé en <c>.bak</c>).
+    /// </summary>
     public static AlbionCodes LoadOrCreate(string path)
     {
-        if (File.Exists(path)) return FromJson(File.ReadAllText(path));
+        if (File.Exists(path))
+        {
+            var json = File.ReadAllText(path);
+            var loaded = FromJson(json);
+            if (FileRevision(json) >= CurrentRevision) return loaded;
+            File.Copy(path, path + ".bak", overwrite: true);
+        }
         var codes = new AlbionCodes();
         File.WriteAllText(path, codes.ToJson());
         return codes;
+    }
+
+    /// <summary>Révision écrite dans le fichier ; absente = fichier d'avant les révisions (0).</summary>
+    private static int FileRevision(string json)
+    {
+        using var doc = JsonDocument.Parse(json, new JsonDocumentOptions
+        {
+            CommentHandling = JsonCommentHandling.Skip,
+            AllowTrailingCommas = true,
+        });
+        foreach (var property in doc.RootElement.EnumerateObject())
+            if (property.Name.Equals(nameof(Revision), StringComparison.OrdinalIgnoreCase) && property.Value.TryGetInt32(out var revision))
+                return revision;
+        return 0;
     }
 }

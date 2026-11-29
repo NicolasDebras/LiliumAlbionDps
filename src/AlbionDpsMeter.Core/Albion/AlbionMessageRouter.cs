@@ -40,6 +40,7 @@ public sealed class AlbionMessageRouter : IPhotonListener
         else if (code == _codes.PartyPlayerLeftEvent) HandlePartyPlayerLeft(p);
         else if (code == _codes.PartyPlayerUpdatedEvent) HandlePartyPlayerUpdated(p);
         else if (code == _codes.PartyDisbandedEvent) _meter.ClearParty();
+        else if (_codes.PartyMemberSeenEvents.Contains(code)) HandlePartyMemberSeen(p);
     }
 
     public void OnRequest(PhotonRequest message) { }
@@ -53,7 +54,7 @@ public sealed class AlbionMessageRouter : IPhotonListener
         var id = AsLong(Get(p, _codes.Join.ObjectId));
         if (id is null || Get(p, _codes.Join.Name) is not string name || name.Length == 0) return;
         _meter.ChangeZone(); // nouveaux ids d'objets : l'annuaire de l'ancienne zone est périmé
-        _meter.SetLocalPlayer(id.Value, name);
+        _meter.SetLocalPlayer(id.Value, name, Guid(Get(p, _codes.Join.Guid)));
         ZoneJoined?.Invoke(name);
     }
 
@@ -147,6 +148,17 @@ public sealed class AlbionMessageRouter : IPhotonListener
     private void HandlePartyPlayerUpdated(IReadOnlyDictionary<byte, object?> p)
     {
         if (Get(p, _codes.Party.UpdatedName) is string name && name.Length > 0) _meter.AddPartyMember(name);
+    }
+
+    /// <summary>
+    /// Le jeu envoie régulièrement ces événements pour chaque membre du groupe présent dans la zone : on retrouve
+    /// ainsi un groupe formé avant le lancement, sans le quitter ni changer de zone. Le joueur local n'y compte pas
+    /// (il est toujours de son groupe) : sinon il suffirait de lui pour croire le groupe détecté.
+    /// </summary>
+    private void HandlePartyMemberSeen(IReadOnlyDictionary<byte, object?> p)
+    {
+        if (Get(p, _codes.Party.SeenName) is string name && name.Length > 0 && name != _meter.LocalPlayerName)
+            _meter.AddPartyMember(name);
     }
 
     private static string? Guid(object? value) => value is byte[] { Length: 16 } bytes ? Convert.ToHexString(bytes) : null;
