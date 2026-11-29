@@ -24,13 +24,20 @@ d'une nouvelle version sur les Releases GitHub au démarrage (désactivable, voi
 Seuls les auteurs connus comme **joueurs** sont comptés : les mobs ne figurent pas au classement
 (mais les dégâts qu'ils infligent aux joueurs comptent dans « Reçus »).
 Un soin compte quelle que soit la cible (allié, mannequin de soin…) ; les dégâts qu'un joueur s'inflige lui-même ne comptent pas.
-Les stats suivent le **nom** du joueur, pas son id, qui change à chaque zone.
+Les stats suivent le **nom** du joueur, pas son id, qui change à chaque zone (l'annuaire id → nom repart de zéro
+à chaque zone, pour qu'un mob ne récupère pas l'id d'un joueur de la zone précédente).
+
+Le groupe Albion n'intervient pas : tout joueur identifié compte, groupe ou pas. Le jeu ne donne le nom d'un joueur
+qu'à l'arrivée dans une zone ou quand il entre dans le champ de vision. Les coups d'un auteur pas encore identifié
+sont donc **mis en attente** et lui sont rendus dès qu'il est reconnu dans la même zone.
 
 ## Installation
 
 1. Installer [Npcap](https://npcap.com) en cochant « WinPcap API-compatible Mode ».
 2. Télécharger `LiliumDpsMeter-win-x64.zip` depuis les Releases (ou l'artefact de la CI), puis lancer `LiliumDpsMeter.exe`.
-3. **Changer de zone une fois** en jeu pour que le meter vous identifie.
+3. Si le meter est lancé alors que vous êtes déjà en jeu (même en groupe) : **entrer ou sortir d'un bâtiment**,
+   ou prendre un portail, une fois. Pas besoin de déco/reco ni de quitter le groupe ; la page principale le rappelle
+   tant que ce n'est pas fait.
 
 ## Utilisation
 

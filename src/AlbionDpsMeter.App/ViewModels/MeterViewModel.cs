@@ -33,6 +33,7 @@ public sealed class MeterViewModel : ObservableObject, IDisposable
     private string _updateText = "";
     private bool _updateBusy;
     private bool _updateDismissed;
+    private bool _needsZoneChange;
 
     public MeterViewModel(AppSettings settings)
     {
@@ -118,6 +119,12 @@ public sealed class MeterViewModel : ObservableObject, IDisposable
     /// <summary>Fame de la session pour la barre de statut du mode compact (vide tant qu'aucune fame).</summary>
     public string Fame { get => _fame; private set => Set(ref _fame, value); }
 
+    /// <summary>
+    /// Combats vus sans joueur local identifié (meter lancé dans une zone déjà ouverte) : la page principale
+    /// explique qu'un changement de zone suffit.
+    /// </summary>
+    public bool NeedsZoneChange { get => _needsZoneChange; private set => Set(ref _needsZoneChange, value); }
+
     public string Duration { get => _duration; private set => Set(ref _duration, value); }
     public string Total { get => _total; private set => Set(ref _total, value); }
     public string Status { get => _status; private set => Set(ref _status, value); }
@@ -200,7 +207,7 @@ public sealed class MeterViewModel : ObservableObject, IDisposable
             try
             {
                 _capture.Start();
-                Dispatch(() => Status = $"En écoute sur {_capture.OpenedDeviceCount} interface(s) — changez de zone pour vous identifier");
+                Dispatch(() => Status = $"En écoute sur {_capture.OpenedDeviceCount} interface(s) — {IdentifyHint}");
             }
             catch (Exception ex)
             {
@@ -314,9 +321,19 @@ public sealed class MeterViewModel : ObservableObject, IDisposable
         if (!IsCompact) Detail.Refresh(now);
         else RefreshCompact();
 
-        if (!HasError && _meter.LocalPlayerName is { } me && _capture is not null && _capture.OpenedDeviceCount > 0)
-            Status = $"{me} · {_capture.OpenedDeviceCount} interface(s)" + (_settings.Diagnostic ? " · diagnostic" : "");
+        NeedsZoneChange = _meter.NeedsZoneChange;
+        if (_meter.LocalPlayerName is { } me && me != _settings.LastCharacter) _settings.LastCharacter = me;
+        if (HasError || _capture is null || _capture.OpenedDeviceCount == 0) return;
+        if (_meter.LocalPlayerName is { } name)
+            Status = $"{name} · {_capture.OpenedDeviceCount} interface(s)" + (_settings.Diagnostic ? " · diagnostic" : "");
+        else if (NeedsZoneChange)
+            Status = $"Joueurs non identifiés — {IdentifyHint}";
     }
+
+    /// <summary>Que faire quand le meter a été lancé dans une zone déjà ouverte.</summary>
+    private string IdentifyHint =>
+        (_settings.LastCharacter is { Length: > 0 } last ? $"{last} ? " : "")
+        + "entrez ou sortez d'un bâtiment pour identifier les joueurs (pas besoin de déco/reco)";
 
     private void RefreshCompact()
     {

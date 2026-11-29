@@ -9,6 +9,8 @@ public sealed class AppSettings
 {
     /// <summary>Dernier mode utilisé : overlay compact (en jeu) ou page principale.</summary>
     public bool CompactMode { get; set; }
+    /// <summary>Dernier personnage identifié : rappelé tant que le meter ne s'est pas encore identifié.</summary>
+    public string? LastCharacter { get; set; }
 
     // Page principale : null = centrée à la première ouverture.
     public double? MainLeft { get; set; }

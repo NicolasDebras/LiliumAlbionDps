@@ -47,6 +47,7 @@ public sealed class AlbionMessageRouter : IPhotonListener
 
         var id = AsLong(Get(p, _codes.Join.ObjectId));
         if (id is null || Get(p, _codes.Join.Name) is not string name || name.Length == 0) return;
+        _meter.ChangeZone(); // nouveaux ids d'objets : l'annuaire de l'ancienne zone est périmé
         _meter.SetLocalPlayer(id.Value, name);
         ZoneJoined?.Invoke(name);
     }

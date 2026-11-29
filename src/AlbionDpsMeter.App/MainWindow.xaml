@@ -108,8 +108,10 @@
         </StackPanel>
       </Grid>
 
+      <!-- Bandeaux d'information (empilés) -->
+      <StackPanel Grid.Row="1">
       <!-- Bandeau de mise à jour -->
-      <Border Grid.Row="1" Margin="16,0,16,10" Padding="12,6" CornerRadius="{StaticResource RadiusSm}"
+      <Border Margin="16,0,16,10" Padding="12,6" CornerRadius="{StaticResource RadiusSm}"
               Background="{StaticResource LilacSoft}" BorderBrush="{StaticResource LilacDeep}" BorderThickness="1"
               Visibility="{Binding ShowUpdateBanner, Converter={StaticResource BoolToVisibility}}">
         <Grid>
@@ -131,6 +133,26 @@
           </StackPanel>
         </Grid>
       </Border>
+
+      <!-- Meter lancé dans une zone déjà ouverte : un changement de zone suffit -->
+      <Border Margin="16,0,16,10" Padding="12,8" CornerRadius="{StaticResource RadiusSm}"
+              Background="{StaticResource Surface}" BorderBrush="{StaticResource LilacDeep}" BorderThickness="1"
+              Visibility="{Binding NeedsZoneChange, Converter={StaticResource BoolToVisibility}}">
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+          <TextBlock Text="&#xE946;" FontFamily="{StaticResource IconFont}" FontSize="14" Foreground="{StaticResource Lilac}"
+                     VerticalAlignment="Top" Margin="0,1,10,0" />
+          <TextBlock Grid.Column="1" FontSize="12" TextWrapping="Wrap">
+            <Run Text="Joueurs non identifiés." FontWeight="Bold" />
+            <Run Text="Le meter a démarré dans une zone déjà ouverte : entre ou sors d'un bâtiment (ou prends un portail) et tout le monde sera reconnu. Pas besoin de déco/reco ni de quitter le groupe. Les joueurs qui entrent dans ton champ de vision sont reconnus tout de suite, avec leurs coups précédents." Foreground="{StaticResource TextMuted}" />
+          </TextBlock>
+        </Grid>
+      </Border>
+
+      </StackPanel>
 
       <!-- Chiffres clés du combat affiché + fame -->
       <Grid Grid.Row="2" Margin="16,0,16,12">

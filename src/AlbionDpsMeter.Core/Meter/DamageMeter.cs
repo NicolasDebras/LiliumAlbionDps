@@ -15,8 +15,14 @@ public sealed class DamageMeter
     /// <summary>Durée minimale prise en compte pour la fame/heure, pour éviter des valeurs absurdes au début.</summary>
     private static readonly TimeSpan MinFameWindow = TimeSpan.FromMinutes(1);
 
+    /// <summary>Limites de la mise en attente (les mobs aussi sont des auteurs inconnus).</summary>
+    public const int MaxPendingEntities = 500;
+    public const int MaxPendingHitsPerEntity = 2000;
+
     private readonly object _lock = new();
     private readonly Dictionary<long, PlayerInfo> _players = new();
+    private readonly Dictionary<long, List<PendingHit>> _pending = new();
+    private bool _sawHealthEvents;
     private readonly List<FightDetail> _history = new();
     private Fight _fight = new();
     private long? _localId;
@@ -33,6 +39,30 @@ public sealed class DamageMeter
     /// <summary>Combats terminés, le plus récent en tête (au plus <see cref="HistorySize"/>).</summary>
     public IReadOnlyList<FightDetail> History { get { lock (_lock) return _history.ToArray(); } }
 
+    /// <summary>
+    /// Vrai si des combats ont été vus sans que le joueur local soit identifié (meter lancé alors qu'on était
+    /// déjà dans la zone) : un changement de zone suffit, pas besoin de déco/reco ni de rejoindre le groupe.
+    /// </summary>
+    public bool NeedsZoneChange { get { lock (_lock) return _localId is null && _sawHealthEvents; } }
+
+    /// <summary>Coups d'auteurs pas encore identifiés, gardés pour leur être attribués plus tard (même zone).</summary>
+    public int PendingHitCount { get { lock (_lock) return _pending.Values.Sum(l => l.Count); } }
+
+    /// <summary>
+    /// Arrivée dans une nouvelle zone (réponse Join) : les ids d'objets de l'ancienne zone ne veulent plus rien dire.
+    /// On oublie l'annuaire des joueurs et les coups en attente, sinon un mob de la nouvelle zone pourrait hériter
+    /// de l'id d'un joueur de l'ancienne. Les statistiques (par nom) sont conservées.
+    /// </summary>
+    public void ChangeZone()
+    {
+        lock (_lock)
+        {
+            _players.Clear();
+            _pending.Clear();
+            _localId = null;
+        }
+    }
+
     public void SetLocalPlayer(long objectId, string name)
     {
         lock (_lock)
@@ -41,18 +71,24 @@ public sealed class DamageMeter
             _localId = objectId;
             _localName = name;
             _players[objectId] = new PlayerInfo(name, _players.GetValueOrDefault(objectId)?.Guild);
+            ReplayPendingLocked(objectId);
         }
     }
 
     public void RegisterPlayer(long objectId, string name, string? guild = null)
     {
-        lock (_lock) _players[objectId] = new PlayerInfo(name, string.IsNullOrEmpty(guild) ? null : guild);
+        lock (_lock)
+        {
+            _players[objectId] = new PlayerInfo(name, string.IsNullOrEmpty(guild) ? null : guild);
+            ReplayPendingLocked(objectId);
+        }
     }
 
     /// <summary>
     /// Changement de vie de <paramref name="targetId"/> causé par <paramref name="causerId"/> :
     /// négatif = dégâts, positif = soin. Compté comme infligé si l'auteur est un joueur connu,
-    /// comme reçu si la cible est un joueur connu.
+    /// comme reçu si la cible est un joueur connu. Un auteur inconnu est mis en attente : s'il est identifié
+    /// plus tard dans la même zone (il entre dans le champ de vision), ses coups lui sont rendus.
     /// </summary>
     public void RecordHealthChange(long targetId, long causerId, double healthChange, DateTime timestamp, int? spellIndex = null)
     {
@@ -62,11 +98,25 @@ public sealed class DamageMeter
 
         lock (_lock)
         {
+            _sawHealthEvents = true;
+            RecordLocked(targetId, causerId, healthChange, timestamp, spellIndex, replay: false);
+        }
+    }
+
+    private void RecordLocked(long targetId, long causerId, double healthChange, DateTime timestamp, int? spellIndex, bool replay, bool targetAlreadyCounted = false)
+    {
+        {
             var causer = _players.GetValueOrDefault(causerId);
-            var target = _players.GetValueOrDefault(targetId);
+            var target = targetAlreadyCounted ? null : _players.GetValueOrDefault(targetId);
+            if (causer is null && !replay) KeepPending(targetId, causerId, healthChange, timestamp, spellIndex, targetCounted: target is not null);
             if (causer is null && target is null) return;
 
-            if (AutoResetAfter is { } idle && _fight.Last is { } last && timestamp - last > idle) ResetLocked();
+            if (replay)
+            {
+                // Coup ancien : seulement s'il appartient au combat en cours (sinon il est déjà archivé).
+                if (_fight.Start is { } start && timestamp < start) return;
+            }
+            else if (AutoResetAfter is { } idle && _fight.Last is { } last && timestamp - last > idle) ResetLocked();
 
             var fight = _fight;
             fight.Start ??= timestamp;
@@ -109,6 +159,25 @@ public sealed class DamageMeter
                 else totals.DamageTaken += amount;
             }
         }
+    }
+
+    private void KeepPending(long targetId, long causerId, double healthChange, DateTime timestamp, int? spellIndex, bool targetCounted)
+    {
+        if (!_pending.TryGetValue(causerId, out var hits))
+        {
+            if (_pending.Count >= MaxPendingEntities) return; // beaucoup de mobs : on n'en garde pas plus
+            _pending[causerId] = hits = new List<PendingHit>();
+        }
+        if (hits.Count >= MaxPendingHitsPerEntity) hits.RemoveAt(0);
+        hits.Add(new PendingHit(targetId, healthChange, timestamp, spellIndex, targetCounted));
+    }
+
+    /// <summary>L'auteur <paramref name="objectId"/> vient d'être identifié : ses coups en attente lui sont attribués.</summary>
+    private void ReplayPendingLocked(long objectId)
+    {
+        if (!_pending.Remove(objectId, out var hits)) return;
+        foreach (var hit in hits)
+            RecordLocked(hit.TargetId, objectId, hit.HealthChange, hit.Timestamp, hit.SpellIndex, replay: true, targetAlreadyCounted: hit.TargetCounted);
     }
 
     /// <summary>Fame gagnée par le joueur local (combat en cours + session).</summary>
@@ -263,6 +332,8 @@ public sealed class DamageMeter
     }
 
     private sealed record PlayerInfo(string Name, string? Guild);
+
+    private sealed record PendingHit(long TargetId, double HealthChange, DateTime Timestamp, int? SpellIndex, bool TargetCounted);
 
     private sealed class Fight
     {
