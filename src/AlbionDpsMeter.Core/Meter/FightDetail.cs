@@ -49,6 +49,30 @@ public sealed record FightDetail(
 
     public bool IsEmpty => Players.Count == 0 && Fame <= 0;
 
+    /// <summary>
+    /// Même combat limité à certains joueurs (ex. le groupe) : totaux, DPS et parts recalculés sur eux seuls.
+    /// La fame et la durée ne changent pas.
+    /// </summary>
+    public FightDetail OnlyPlayers(Func<string, bool> keep)
+    {
+        var kept = Players.Where(p => keep(p.Name)).ToList();
+        if (kept.Count == Players.Count) return this;
+        var damage = kept.Sum(p => p.Damage);
+        var heal = kept.Sum(p => p.Heal);
+        return this with
+        {
+            TotalDamage = damage,
+            TotalHeal = heal,
+            Players = kept
+                .Select(p => p with
+                {
+                    DamageShare = damage > 0 ? p.Damage / damage : 0,
+                    HealShare = heal > 0 ? p.Heal / heal : 0,
+                })
+                .ToArray(),
+        };
+    }
+
     /// <summary>Meilleur joueur aux dégâts (null si personne n'a tapé).</summary>
     public PlayerDetail? TopDamage => Players.Where(p => p.Damage > 0).MaxBy(p => p.Damage);
 }

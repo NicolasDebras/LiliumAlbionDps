@@ -27,9 +27,15 @@ Un soin compte quelle que soit la cible (allié, mannequin de soin…) ; les dé
 Les stats suivent le **nom** du joueur, pas son id, qui change à chaque zone (l'annuaire id → nom repart de zéro
 à chaque zone, pour qu'un mob ne récupère pas l'id d'un joueur de la zone précédente).
 
-Le groupe Albion n'intervient pas : tout joueur identifié compte, groupe ou pas. Le jeu ne donne le nom d'un joueur
-qu'à l'arrivée dans une zone ou quand il entre dans le champ de vision. Les coups d'un auteur pas encore identifié
-sont donc **mis en attente** et lui sont rendus dès qu'il est reconnu dans la même zone.
+Le jeu ne donne le nom d'un joueur qu'à l'arrivée dans une zone ou quand il entre dans le champ de vision.
+Les coups d'un auteur pas encore identifié sont donc **mis en attente** et lui sont rendus dès qu'il est reconnu
+dans la même zone.
+
+**Mon groupe** (activé par défaut) : seuls vos dégâts et ceux de votre groupe sont affichés, parts et totaux
+calculés sur le groupe. La composition vient des événements de groupe du jeu (`PartyJoined`, `PartyPlayerJoined`,
+`PartyPlayerLeft`, `PartyDisbanded`, et `PartyPlayerUpdated` qui permet de retrouver un groupe formé avant le
+lancement, sans le quitter ni le rejoindre). Si le jeu ne l'a pas encore signalé, la page principale le dit :
+passer sur « Tous » puis clic droit sur un joueur → « Ajouter à mon groupe ». Seul, votre groupe, c'est vous.
 
 ## Installation
 
@@ -87,8 +93,10 @@ Mêmes vérifications pour :
 
 - **Sorts** (`HealthUpdate.SpellIndex`, 7 par défaut) : lancer 2 ou 3 sorts connus sur un mannequin ; la page principale
   doit afficher leurs noms. Un sort affiché « Sort #n » est absent du catalogue, « Attaque auto » = coups sans sort (attaques automatiques).
-- **Fame** (`UpdateFameEvent`, 82 par défaut, et `Fame` : `FameGained`, `TotalFame`, `Scale` = 10000 car le jeu envoie
-  la fame en virgule fixe) : tuer un mob et comparer avec le gain affiché en jeu.
+- **Fame** (`UpdateFameEvent`, 72 par défaut, et `Fame` : `FameGained`, `TotalFame`, `PremiumBonus` (+50 %), `SatchelFame`,
+  `Scale` = 10000 car le jeu envoie la fame en virgule fixe) : tuer un mob et comparer avec le gain affiché en jeu.
+- **Groupe** (`PartyJoinedEvent` 212, `PartyDisbandedEvent` 213, `PartyPlayerJoinedEvent` 214, `PartyPlayerLeftEvent` 216,
+  `PartyPlayerUpdatedEvent` 221, index dans `Party`) : inviter puis exclure quelqu'un, la colonne « groupe » doit suivre.
 
 ### Noms des sorts : `spells.json`
 

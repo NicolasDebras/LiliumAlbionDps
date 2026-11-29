@@ -88,6 +88,7 @@
           <Button x:Name="MenuButton" Style="{StaticResource IconButton}" Content="&#xE713;" ToolTip="Options" Click="Menu_Click">
             <Button.ContextMenu>
               <ContextMenu>
+                <MenuItem Header="Mon groupe seulement" IsCheckable="True" IsChecked="{Binding PartyOnly}" />
                 <MenuItem Header="Moi seulement (mode compact)" IsCheckable="True" IsChecked="{Binding OnlyMe}" />
                 <MenuItem Header="Nouveau combat à chaque zone" IsCheckable="True" IsChecked="{Binding ResetOnZoneChange}" />
                 <MenuItem Header="Nouveau combat après 30 s de calme" IsCheckable="True" IsChecked="{Binding AutoReset}" />
@@ -239,9 +240,44 @@
 
           <!-- Tableau complet -->
           <Border Style="{StaticResource Card}" Padding="6,8">
+            <DockPanel>
+              <!-- Filtre groupe -->
+              <Grid DockPanel.Dock="Top" Margin="6,0,2,6">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+                  <Run Text="JOUEURS" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextMuted}" />
+                  <Run Text="·" Foreground="{StaticResource TextFaint}" />
+                  <Run Text="{Binding Detail.PartyInfo, Mode=OneWay}" FontSize="11" Foreground="{StaticResource TextFaint}" />
+                </TextBlock>
+                <Border Grid.Column="1" Background="{StaticResource Bg2}" BorderBrush="{StaticResource BorderSoft}" BorderThickness="1" CornerRadius="9" Padding="2">
+                  <StackPanel Orientation="Horizontal">
+                    <RadioButton Style="{StaticResource SegmentButton}" GroupName="PartyFilter" Content="Mon groupe" IsChecked="{Binding PartyOnly}" />
+                    <RadioButton Style="{StaticResource SegmentButton}" GroupName="PartyFilter" Content="Tous" IsChecked="{Binding ShowEveryone}" />
+                  </StackPanel>
+                </Border>
+              </Grid>
+              <Border DockPanel.Dock="Top" Margin="6,0,2,6" Padding="10,6" CornerRadius="8" Background="{StaticResource LilacSoft}"
+                      Visibility="{Binding Detail.PartyMissing, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock FontSize="11.5" TextWrapping="Wrap" Foreground="{StaticResource Text}"
+                           Text="Groupe pas encore signalé par le jeu : les autres joueurs sont masqués. Passe sur « Tous » puis clic droit sur un joueur → « Ajouter à mon groupe », ou change de zone pour que le jeu renvoie le groupe." />
+              </Border>
             <Grid>
               <DataGrid x:Name="PlayersGrid" Style="{StaticResource DetailGrid}" ItemsSource="{Binding Detail.Rows}"
                         SelectedItem="{Binding Detail.SelectedRow, Mode=TwoWay}" Sorting="PlayersGrid_Sorting">
+                <DataGrid.RowStyle>
+                  <Style TargetType="DataGridRow" BasedOn="{StaticResource GridRow}">
+                    <Setter Property="ContextMenu">
+                      <Setter.Value>
+                        <ContextMenu>
+                          <MenuItem Header="{Binding PartyMenuText}" Command="{Binding TogglePartyCommand}" />
+                        </ContextMenu>
+                      </Setter.Value>
+                    </Setter>
+                  </Style>
+                </DataGrid.RowStyle>
                 <DataGrid.Columns>
                   <DataGridTextColumn Header="#" Binding="{Binding Rank}" SortMemberPath="Rank" Width="34"
                                       HeaderStyle="{StaticResource GridHeaderLeft}" ElementStyle="{StaticResource NumCellMuted}" />
@@ -254,7 +290,19 @@
                       </Style>
                     </DataGridTextColumn.ElementStyle>
                   </DataGridTextColumn>
-                  <DataGridTextColumn Header="Guilde" Binding="{Binding Guild}" Width="90" HeaderStyle="{StaticResource GridHeaderLeft}">
+                  <DataGridTextColumn Binding="{Binding PartyMark}" SortMemberPath="IsInParty" Width="34"
+                                      HeaderStyle="{StaticResource GridHeaderLeft}">
+                    <DataGridTextColumn.Header>
+                      <TextBlock Text="&#xE716;" FontFamily="{StaticResource IconFont}" ToolTip="Membre de mon groupe (clic droit sur un joueur pour l'ajouter ou le retirer)" />
+                    </DataGridTextColumn.Header>
+                    <DataGridTextColumn.ElementStyle>
+                      <Style TargetType="TextBlock">
+                        <Setter Property="Foreground" Value="{StaticResource Lilac}" />
+                        <Setter Property="HorizontalAlignment" Value="Center" />
+                      </Style>
+                    </DataGridTextColumn.ElementStyle>
+                  </DataGridTextColumn>
+                  <DataGridTextColumn Header="Guilde" Binding="{Binding Guild}" Width="80" HeaderStyle="{StaticResource GridHeaderLeft}">
                     <DataGridTextColumn.ElementStyle>
                       <Style TargetType="TextBlock">
                         <Setter Property="Foreground" Value="{StaticResource TextMuted}" />
@@ -281,6 +329,7 @@
                 <TextBlock Text="En attente de combat…" FontSize="12" Foreground="{StaticResource TextFaint}" Margin="0,6,0,0" HorizontalAlignment="Center" />
               </StackPanel>
             </Grid>
+            </DockPanel>
           </Border>
 
           <Grid Grid.Row="2">

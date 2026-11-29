@@ -1,3 +1,4 @@
+using System.Windows.Input;
 using AlbionDpsMeter.Core.Meter;
 
 namespace AlbionDpsMeter.App.ViewModels;
@@ -10,14 +11,25 @@ public sealed class DetailRowViewModel : ObservableObject
 {
     private static readonly string[] AllProperties =
     {
-        nameof(Rank), nameof(Guild), nameof(IsLocal),
+        nameof(Rank), nameof(Guild), nameof(IsLocal), nameof(IsInParty), nameof(PartyMark), nameof(PartyMenuText),
         nameof(Damage), nameof(DamageText), nameof(Dps), nameof(DpsText), nameof(DamageShare), nameof(DamageShareText),
         nameof(Heal), nameof(HealText), nameof(Hps), nameof(HpsText), nameof(HealShare), nameof(HealShareText),
         nameof(DamageTaken), nameof(DamageTakenText), nameof(HealReceived), nameof(HealReceivedText),
         nameof(Hits), nameof(MaxHit), nameof(MaxHitText), nameof(AverageHit), nameof(AverageHitText),
     };
 
-    public DetailRowViewModel(string name) => Name = name;
+    public DetailRowViewModel(string name, Action<DetailRowViewModel> toggleParty)
+    {
+        Name = name;
+        TogglePartyCommand = new RelayCommand(() => toggleParty(this));
+    }
+
+    /// <summary>Clic droit sur la ligne : ajouter au groupe ou en retirer (quand le jeu ne l'a pas signalé).</summary>
+    public ICommand TogglePartyCommand { get; }
+    public bool IsInParty { get; private set; }
+    public string PartyMark => IsInParty ? "●" : "";
+    public string PartyMenuText => IsLocal ? "Vous faites toujours partie de votre groupe"
+        : IsInParty ? $"Retirer {Name} de mon groupe" : $"Ajouter {Name} à mon groupe";
 
     public string Name { get; }
     public PlayerDetail Detail { get; private set; } = null!;
@@ -51,11 +63,12 @@ public sealed class DetailRowViewModel : ObservableObject
     public double AverageHit => Detail.AverageHit;
     public string AverageHitText => MeterFormat.Compact(Detail.AverageHit);
 
-    public void Update(int rank, PlayerDetail detail)
+    public void Update(int rank, PlayerDetail detail, bool inParty)
     {
-        var changed = !ReferenceEquals(Detail, detail) || Rank != rank;
+        var changed = !ReferenceEquals(Detail, detail) || Rank != rank || IsInParty != inParty;
         Detail = detail;
         Rank = rank;
+        IsInParty = inParty;
         if (!changed) return;
         foreach (var name in AllProperties) Raise(name);
     }

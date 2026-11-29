@@ -92,6 +92,7 @@
           <Button x:Name="MenuButton" Style="{StaticResource IconButton}" Content="&#xE713;" ToolTip="Options" Click="Menu_Click">
             <Button.ContextMenu>
               <ContextMenu>
+                <MenuItem Header="Mon groupe seulement" IsCheckable="True" IsChecked="{Binding PartyOnly}" />
                 <MenuItem Header="Moi seulement" IsCheckable="True" IsChecked="{Binding OnlyMe}" />
                 <MenuItem Header="Nouveau combat à chaque zone" IsCheckable="True" IsChecked="{Binding ResetOnZoneChange}" />
                 <MenuItem Header="Nouveau combat après 30 s de calme" IsCheckable="True" IsChecked="{Binding AutoReset}" />

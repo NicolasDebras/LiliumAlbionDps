@@ -34,6 +34,9 @@ public sealed class DetailViewModel : ObservableObject
     private string _selectedTitle = "Groupe";
     private bool _isEmpty = true;
     private bool _hasNoSpells = true;
+    private bool _partyOnly;
+    private string _partyInfo = "";
+    private bool _partyMissing;
     private IReadOnlyList<double> _timeline = Array.Empty<double>();
     private IReadOnlyList<double> _healTimeline = Array.Empty<double>();
 
@@ -56,6 +59,19 @@ public sealed class DetailViewModel : ObservableObject
     public ICommand ResetSessionFameCommand { get; }
 
     public int SpellCount => _catalog.Count;
+
+    /// <summary>Seulement le groupe (réglé par <see cref="MeterViewModel.PartyOnly"/>).</summary>
+    public bool PartyOnly
+    {
+        get => _partyOnly;
+        set { if (Set(ref _partyOnly, value)) Reshow(); }
+    }
+
+    /// <summary>« Groupe : 4 joueurs · 6 masqués » au-dessus du tableau.</summary>
+    public string PartyInfo { get => _partyInfo; private set => Set(ref _partyInfo, value); }
+
+    /// <summary>Filtre groupe actif, groupe pas encore signalé par le jeu, et des joueurs masqués.</summary>
+    public bool PartyMissing { get => _partyMissing; private set => Set(ref _partyMissing, value); }
 
     public FightOptionViewModel SelectedFight
     {
@@ -111,6 +127,16 @@ public sealed class DetailViewModel : ObservableObject
         if (_selectedFight.IsCurrent) Show(_meter.CurrentDetail());
     }
 
+    private void Reshow() => Show(_selectedFight.Fight ?? _meter.CurrentDetail());
+
+    private void ToggleParty(DetailRowViewModel row)
+    {
+        if (row.IsLocal) return;
+        if (row.IsInParty) _meter.RemovePartyMember(row.Name);
+        else _meter.AddPartyMember(row.Name);
+        Reshow();
+    }
+
     /// <summary>Garde la liste de gauche alignée sur l'historique du meter, sans perdre la sélection.</summary>
     private void SyncHistory()
     {
@@ -128,8 +154,14 @@ public sealed class DetailViewModel : ObservableObject
         else Raise(nameof(SelectedFight)); // la liste a été reconstruite : la ListBox doit resélectionner
     }
 
-    private void Show(FightDetail fight)
+    private void Show(FightDetail all)
     {
+        var fight = _partyOnly ? all.OnlyPlayers(_meter.IsInParty) : all;
+        var hidden = all.Players.Count - fight.Players.Count;
+        var members = _meter.PartyMembers.Count;
+        PartyInfo = (_partyOnly ? $"Groupe : {members} joueur{(members > 1 ? "s" : "")}" : $"Tous : {all.Players.Count} joueurs")
+            + (hidden > 0 ? $" · {hidden} masqué{(hidden > 1 ? "s" : "")}" : "");
+        PartyMissing = _partyOnly && hidden > 0 && !_meter.PartyDetected;
         _fight = fight;
         var seconds = Math.Max(1.0, fight.Duration.TotalSeconds);
 
@@ -147,12 +179,12 @@ public sealed class DetailViewModel : ObservableObject
             seen.Add(player.Name);
             if (!_rowsByName.TryGetValue(player.Name, out var row))
             {
-                row = new DetailRowViewModel(player.Name);
-                row.Update(i + 1, player);
+                row = new DetailRowViewModel(player.Name, ToggleParty);
+                row.Update(i + 1, player, _meter.IsInParty(player.Name));
                 _rowsByName[player.Name] = row;
                 Rows.Add(row);
             }
-            else row.Update(i + 1, player);
+            else row.Update(i + 1, player, _meter.IsInParty(player.Name));
         }
         foreach (var gone in _rowsByName.Keys.Where(name => !seen.Contains(name)).ToList())
         {

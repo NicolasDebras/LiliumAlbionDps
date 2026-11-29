@@ -40,7 +40,7 @@ public sealed class MeterViewModel : ObservableObject, IDisposable
         _settings = settings;
         _meter.AutoResetAfter = settings.AutoResetSeconds > 0 ? TimeSpan.FromSeconds(settings.AutoResetSeconds) : null;
         _diagnostic.Enabled = settings.Diagnostic;
-        Detail = new DetailViewModel(_meter, LoadSpells());
+        Detail = new DetailViewModel(_meter, LoadSpells()) { PartyOnly = settings.PartyOnly };
 
         ResetCommand = new RelayCommand(() =>
         {
@@ -147,6 +147,28 @@ public sealed class MeterViewModel : ObservableObject, IDisposable
     {
         get => _settings.OnlyMe;
         set { _settings.OnlyMe = value; Raise(); Refresh(); }
+    }
+
+    /// <summary>Seulement les dégâts du groupe (et les siens) : compact et page principale.</summary>
+    public bool PartyOnly
+    {
+        get => _settings.PartyOnly;
+        set
+        {
+            if (_settings.PartyOnly == value) return;
+            _settings.PartyOnly = value;
+            Detail.PartyOnly = value;
+            Raise();
+            Raise(nameof(ShowEveryone));
+            Refresh();
+        }
+    }
+
+    /// <summary>Pendant de <see cref="PartyOnly"/> pour le sélecteur « Mon groupe / Tous ».</summary>
+    public bool ShowEveryone
+    {
+        get => !PartyOnly;
+        set { if (value) PartyOnly = false; }
     }
 
     public bool ResetOnZoneChange
@@ -337,7 +359,7 @@ public sealed class MeterViewModel : ObservableObject, IDisposable
 
     private void RefreshCompact()
     {
-        var snapshot = _meter.Snapshot(_settings.Sort, _settings.OnlyMe);
+        var snapshot = _meter.Snapshot(_settings.Sort, _settings.OnlyMe, _settings.PartyOnly);
         var heal = _settings.Sort == MeterSort.Heal;
 
         Duration = MeterFormat.Duration(snapshot.Duration);
@@ -355,7 +377,7 @@ public sealed class MeterViewModel : ObservableObject, IDisposable
 
     private void CopySummary()
     {
-        var snapshot = _meter.Snapshot(_settings.Sort, _settings.OnlyMe);
+        var snapshot = _meter.Snapshot(_settings.Sort, _settings.OnlyMe, _settings.PartyOnly);
         if (snapshot.IsEmpty) return;
         try
         {

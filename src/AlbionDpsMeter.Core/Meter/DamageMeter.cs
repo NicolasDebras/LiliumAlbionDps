@@ -22,6 +22,8 @@ public sealed class DamageMeter
     private readonly object _lock = new();
     private readonly Dictionary<long, PlayerInfo> _players = new();
     private readonly Dictionary<long, List<PendingHit>> _pending = new();
+    /// <summary>Groupe : nom → guid (null si ajouté à la main ou par mise à jour de membre).</summary>
+    private readonly Dictionary<string, string?> _party = new(StringComparer.Ordinal);
     private bool _sawHealthEvents;
     private readonly List<FightDetail> _history = new();
     private Fight _fight = new();
@@ -47,6 +49,71 @@ public sealed class DamageMeter
 
     /// <summary>Coups d'auteurs pas encore identifiés, gardés pour leur être attribués plus tard (même zone).</summary>
     public int PendingHitCount { get { lock (_lock) return _pending.Values.Sum(l => l.Count); } }
+
+    /// <summary>Vrai dès que le jeu a décrit le groupe (ou qu'un membre a été ajouté à la main).</summary>
+    public bool PartyDetected { get { lock (_lock) return _party.Count > 0; } }
+
+    /// <summary>Membres connus du groupe, joueur local compris.</summary>
+    public IReadOnlyList<string> PartyMembers
+    {
+        get
+        {
+            lock (_lock)
+            {
+                var names = _party.Keys.ToList();
+                if (_localName is { } me && !names.Contains(me, StringComparer.Ordinal)) names.Insert(0, me);
+                return names;
+            }
+        }
+    }
+
+    /// <summary>Le joueur local fait toujours partie de « son » groupe, même seul.</summary>
+    public bool IsInParty(string name)
+    {
+        lock (_lock) return IsInPartyLocked(name);
+    }
+
+    private bool IsInPartyLocked(string name) => name == _localName || _party.ContainsKey(name);
+
+    /// <summary>On rejoint un groupe : la liste complète remplace l'ancienne.</summary>
+    public void SetParty(IEnumerable<(string Name, string? Guid)> members)
+    {
+        lock (_lock)
+        {
+            _party.Clear();
+            foreach (var (name, guid) in members) AddPartyMemberLocked(name, guid);
+        }
+    }
+
+    public void AddPartyMember(string name, string? guid = null)
+    {
+        lock (_lock) AddPartyMemberLocked(name, guid);
+    }
+
+    private void AddPartyMemberLocked(string name, string? guid)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return;
+        _party[name] = guid ?? _party.GetValueOrDefault(name);
+    }
+
+    public void RemovePartyMember(string name)
+    {
+        lock (_lock) _party.Remove(name);
+    }
+
+    /// <summary>Un membre quitte le groupe : le jeu ne donne que son guid.</summary>
+    public void RemovePartyMemberByGuid(string guid)
+    {
+        lock (_lock)
+        {
+            foreach (var name in _party.Where(kv => kv.Value == guid).Select(kv => kv.Key).ToList()) _party.Remove(name);
+        }
+    }
+
+    public void ClearParty()
+    {
+        lock (_lock) _party.Clear();
+    }
 
     /// <summary>
     /// Arrivée dans une nouvelle zone (réponse Join) : les ids d'objets de l'ancienne zone ne veulent plus rien dire.
@@ -229,7 +296,8 @@ public sealed class DamageMeter
     }
 
     /// <summary>Durée du combat : du premier au dernier événement, au moins 1 s pour éviter des DPS absurdes.</summary>
-    public MeterSnapshot Snapshot(MeterSort sort = MeterSort.Damage, bool onlyLocalPlayer = false)
+    /// <param name="partyOnly">Seulement le groupe (et soi-même) : parts et totaux calculés sur ces joueurs.</param>
+    public MeterSnapshot Snapshot(MeterSort sort = MeterSort.Damage, bool onlyLocalPlayer = false, bool partyOnly = false)
     {
         lock (_lock)
         {
@@ -241,6 +309,7 @@ public sealed class DamageMeter
 
             var rows = fight.Totals
                 .Where(kv => !onlyLocalPlayer || kv.Key == _localName)
+                .Where(kv => !partyOnly || IsInPartyLocked(kv.Key))
                 .ToList();
             var totalDamage = rows.Sum(kv => kv.Value.Damage);
             var totalHeal = rows.Sum(kv => kv.Value.Heal);

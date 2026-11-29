@@ -35,6 +35,11 @@ public sealed class AlbionMessageRouter : IPhotonListener
         else if (code == _codes.HealthUpdatesEvent) HandleHealthUpdates(p);
         else if (code == _codes.NewCharacterEvent) HandleNewCharacter(p);
         else if (code == _codes.UpdateFameEvent) HandleFame(p);
+        else if (code == _codes.PartyJoinedEvent) HandlePartyJoined(p);
+        else if (code == _codes.PartyPlayerJoinedEvent) HandlePartyPlayerJoined(p);
+        else if (code == _codes.PartyPlayerLeftEvent) HandlePartyPlayerLeft(p);
+        else if (code == _codes.PartyPlayerUpdatedEvent) HandlePartyPlayerUpdated(p);
+        else if (code == _codes.PartyDisbandedEvent) _meter.ClearParty();
     }
 
     public void OnRequest(PhotonRequest message) { }
@@ -98,10 +103,77 @@ public sealed class AlbionMessageRouter : IPhotonListener
 
         var total = AsDouble(Get(p, f.TotalFame)) / scale;
         var gained = AsDouble(Get(p, f.FameGained)) / scale;
-        if (gained is null && total is not null && _lastTotalFame is { } previous) gained = total - previous;
+        if (gained is { } baseFame)
+        {
+            // Comme en jeu : +50 % avec le premium, plus la fame de sacoche.
+            if (Get(p, f.PremiumBonus) is true) gained = baseFame * 1.5;
+            if (AsDouble(Get(p, f.SatchelFame)) is { } satchel && satchel > 0) gained += satchel / scale;
+        }
+        else if (total is not null && _lastTotalFame is { } previous) gained = total - previous;
         if (total is not null) _lastTotalFame = total;
         if (gained is { } value) _meter.RecordFame(value, _clock());
     }
+
+    /// <summary>
+    /// Composition complète du groupe. Si les noms ne sont pas à l'index prévu (patch du jeu), on prend
+    /// le premier tableau de textes de l'événement.
+    /// </summary>
+    private void HandlePartyJoined(IReadOnlyDictionary<byte, object?> p)
+    {
+        var party = _codes.Party;
+        var names = Names(Get(p, party.JoinedNames));
+        if (names.Count == 0)
+            names = p.OrderBy(kv => kv.Key).Select(kv => Names(kv.Value)).FirstOrDefault(n => n.Count > 0) ?? new List<string>();
+        if (names.Count == 0) return;
+
+        var guids = Guids(Get(p, party.JoinedGuids));
+        var paired = guids.Count == names.Count;
+        _meter.SetParty(names.Select((name, i) => (name, paired ? guids[i] : (string?)null)));
+    }
+
+    private void HandlePartyPlayerJoined(IReadOnlyDictionary<byte, object?> p)
+    {
+        var party = _codes.Party;
+        if (Get(p, party.PlayerName) is string name && name.Length > 0)
+            _meter.AddPartyMember(name, Guid(Get(p, party.PlayerGuid)));
+    }
+
+    private void HandlePartyPlayerLeft(IReadOnlyDictionary<byte, object?> p)
+    {
+        if (Guid(Get(p, _codes.Party.PlayerGuid)) is { } guid) _meter.RemovePartyMemberByGuid(guid);
+    }
+
+    /// <summary>Le jeu envoie ces mises à jour pour les membres : on retrouve un groupe formé avant le lancement.</summary>
+    private void HandlePartyPlayerUpdated(IReadOnlyDictionary<byte, object?> p)
+    {
+        if (Get(p, _codes.Party.UpdatedName) is string name && name.Length > 0) _meter.AddPartyMember(name);
+    }
+
+    private static string? Guid(object? value) => value is byte[] { Length: 16 } bytes ? Convert.ToHexString(bytes) : null;
+
+    /// <summary>Guids d'un tableau d'octets concaténés (16 par joueur) ou d'un tableau de tableaux.</summary>
+    private static List<string> Guids(object? value)
+    {
+        var guids = new List<string>();
+        switch (value)
+        {
+            case byte[] bytes when bytes.Length > 0 && bytes.Length % 16 == 0:
+                for (var i = 0; i < bytes.Length; i += 16) guids.Add(Convert.ToHexString(bytes, i, 16));
+                break;
+            case Array array:
+                foreach (var item in array)
+                    if (Guid(item) is { } guid) guids.Add(guid);
+                break;
+        }
+        return guids;
+    }
+
+    private static List<string> Names(object? value) => value switch
+    {
+        string[] names => names.Where(n => !string.IsNullOrWhiteSpace(n)).ToList(),
+        object[] items => items.OfType<string>().Where(n => !string.IsNullOrWhiteSpace(n)).ToList(),
+        _ => new List<string>(),
+    };
 
     private void HandleNewCharacter(IReadOnlyDictionary<byte, object?> p)
     {
