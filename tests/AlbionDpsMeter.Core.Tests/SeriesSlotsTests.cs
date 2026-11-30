@@ -33,4 +33,18 @@ public class SeriesSlotsTests
         slots.Clear();
         Assert.Equal(0, slots.Assign(new[] { "C" })["C"]);
     }
+
+    [Fact]
+    public void Full_palette_reuses_the_slot_of_an_absent_player()
+    {
+        // Après 8 joueurs vus dans la session, un nouveau combat doit encore avoir ses courbes.
+        var slots = new SeriesSlots(capacity: 2);
+        slots.Assign(new[] { "A", "B" });
+
+        var next = slots.Assign(new[] { "B", "C" });
+        Assert.Equal(1, next["B"]);
+        Assert.Equal(0, next["C"]); // place de A, absent
+
+        Assert.Equal(1, slots.Assign(new[] { "B" })["B"]); // B garde la sienne
+    }
 }

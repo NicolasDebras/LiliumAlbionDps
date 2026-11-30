@@ -126,6 +126,42 @@ public class PhotonPacketParserTests
     }
 
     [Fact]
+    public void Resent_reliable_command_is_handled_once()
+    {
+        // Accusé de réception perdu : le serveur renvoie la même commande, la capture la voit deux fois.
+        var (parser, listener) = Create();
+        var packet = Packet(Reliable(EventMessage(1, Params), sequence: 500));
+        parser.ReceivePacket(packet);
+        parser.ReceivePacket(packet);
+
+        Assert.Single(listener.Events);
+        Assert.Equal(1, parser.DuplicateCount);
+    }
+
+    [Fact]
+    public void Same_sequence_on_another_channel_direction_or_connection_is_kept()
+    {
+        var (parser, listener) = Create();
+        parser.ReceivePacket(Packet(Reliable(EventMessage(1, Params), sequence: 7)));
+        parser.ReceivePacket(Packet(Reliable(EventMessage(1, Params), sequence: 7, channel: 1)));
+        parser.ReceivePacket(Packet(Reliable(EventMessage(1, Params), sequence: 7)), stream: 99); // autre sens
+        parser.ReceivePacket(Packet(false, 1234, Reliable(EventMessage(1, Params), sequence: 7))); // nouvelle connexion
+
+        Assert.Equal(4, listener.Events.Count);
+        Assert.Equal(0, parser.DuplicateCount);
+    }
+
+    [Fact]
+    public void Unreliable_commands_are_never_deduplicated()
+    {
+        var (parser, listener) = Create();
+        var packet = Packet(Command(7, new byte[] { 0, 0, 0, 1 }.Concat(EventMessage(1, Params)).ToArray(), sequence: 3));
+        parser.ReceivePacket(packet);
+        parser.ReceivePacket(packet);
+        Assert.Equal(2, listener.Events.Count);
+    }
+
+    [Fact]
     public void Command_longer_than_packet_stops_parsing()
     {
         var (parser, listener) = Create();

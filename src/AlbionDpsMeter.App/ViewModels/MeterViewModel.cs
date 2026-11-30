@@ -31,6 +31,7 @@ public sealed class MeterViewModel : ObservableObject, IDisposable
     private bool _isEmpty = true;
     private string _fame = "";
     private int _tick;
+    private DateTime _noticeUntil;
 
     private readonly Updater _updater = new();
     private readonly IconCache _icons = new();
@@ -238,6 +239,8 @@ public sealed class MeterViewModel : ObservableObject, IDisposable
 
         _router = new AlbionMessageRouter(codes, _meter);
         _router.EventReceived += _diagnostic.Write;
+        _router.RequestReceived += _diagnostic.WriteRequest;
+        _router.ResponseReceived += _diagnostic.WriteResponse;
         _router.ZoneJoined += _ =>
         {
             if (_settings.ResetOnZoneChange) _meter.Reset();
@@ -374,6 +377,7 @@ public sealed class MeterViewModel : ObservableObject, IDisposable
         NeedsZoneChange = _meter.NeedsZoneChange;
         if (_meter.LocalPlayerName is { } me && me != _settings.LastCharacter) _settings.LastCharacter = me;
         if (HasError || _capture is null || _capture.OpenedDeviceCount == 0) return;
+        if (now < _noticeUntil) return; // message ponctuel (résumé copié, écoute relancée) : laissé quelques secondes
         if (_meter.LocalPlayerName is { } name)
             Status = $"{name} · {_capture.OpenedDeviceCount} interface(s)" + (_settings.Diagnostic ? " · diagnostic" : "");
         else if (NeedsZoneChange)
@@ -410,7 +414,7 @@ public sealed class MeterViewModel : ObservableObject, IDisposable
         try
         {
             Clipboard.SetText(MeterFormat.Summary(snapshot, _settings.Sort));
-            Status = "Résumé copié — collez-le sur Discord";
+            ShowNotice("Résumé copié — collez-le sur Discord");
         }
         catch (Exception ex)
         {
@@ -445,7 +449,7 @@ public sealed class MeterViewModel : ObservableObject, IDisposable
                 Dispatch(() =>
                 {
                     HasError = false;
-                    Status = $"Écoute relancée (réseau changé) sur {capture.OpenedDeviceCount} interface(s)";
+                    ShowNotice($"Écoute relancée (réseau changé) sur {capture.OpenedDeviceCount} interface(s)");
                 });
             }
             catch (Exception ex)
@@ -454,6 +458,13 @@ public sealed class MeterViewModel : ObservableObject, IDisposable
                 Dispatch(() => ShowError(ex.Message));
             }
         });
+    }
+
+    /// <summary>Message ponctuel : sinon le statut habituel le remplace au rafraîchissement suivant (250 ms).</summary>
+    private void ShowNotice(string message)
+    {
+        Status = message;
+        _noticeUntil = DateTime.UtcNow.AddSeconds(4);
     }
 
     private void ShowError(string message)

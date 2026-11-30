@@ -22,6 +22,12 @@ public sealed class AlbionMessageRouter : IPhotonListener
     /// <summary>Appelé pour chaque événement Albion (code, paramètres) : sert au mode diagnostic.</summary>
     public event Action<int, IReadOnlyDictionary<byte, object?>>? EventReceived;
 
+    /// <summary>Requête d'opération du client (code Albion, paramètres) : mode diagnostic (craft, achats…).</summary>
+    public event Action<int, IReadOnlyDictionary<byte, object?>>? RequestReceived;
+
+    /// <summary>Réponse du serveur à une opération (code Albion, code retour, paramètres) : mode diagnostic.</summary>
+    public event Action<int, short, IReadOnlyDictionary<byte, object?>>? ResponseReceived;
+
     /// <summary>Le joueur local a changé de zone (réponse Join).</summary>
     public event Action<string>? ZoneJoined;
 
@@ -43,12 +49,18 @@ public sealed class AlbionMessageRouter : IPhotonListener
         else if (_codes.PartyMemberSeenEvents.Contains(code)) HandlePartyMemberSeen(p);
     }
 
-    public void OnRequest(PhotonRequest message) { }
+    public void OnRequest(PhotonRequest message)
+    {
+        if (RequestReceived is not { } handler) return;
+        var p = message.Parameters;
+        handler((int?)AsLong(Get(p, _codes.OperationCodeParameter)) ?? message.Code, p);
+    }
 
     public void OnResponse(PhotonResponse message)
     {
         var p = message.Parameters;
         var code = (int?)AsLong(Get(p, _codes.OperationCodeParameter)) ?? message.Code;
+        ResponseReceived?.Invoke(code, message.ReturnCode, p);
         if (code != _codes.JoinOperation) return;
 
         var id = AsLong(Get(p, _codes.Join.ObjectId));

@@ -18,7 +18,13 @@ public sealed class SpellCatalog
 
     private readonly Dictionary<int, SpellEntry> _byIndex;
 
-    public SpellCatalog(IEnumerable<SpellEntry> entries) => _byIndex = entries.ToDictionary(e => e.Index);
+    /// <summary>Entrées nulles ignorées ; index en double (fichier édité à la main) : la dernière l'emporte.</summary>
+    public SpellCatalog(IEnumerable<SpellEntry?> entries)
+    {
+        _byIndex = new Dictionary<int, SpellEntry>();
+        foreach (var entry in entries)
+            if (entry is not null) _byIndex[entry.Index] = entry;
+    }
 
     public static SpellCatalog Empty { get; } = new(Array.Empty<SpellEntry>());
 
@@ -28,10 +34,12 @@ public sealed class SpellCatalog
 
     /// <summary>Nom français, « Sort #n » si inconnu, « Attaque auto » si le jeu n'envoie pas de sort (index négatif : attaques automatiques).</summary>
     public string Name(int index) =>
-        index < 0 ? "Attaque auto" : Find(index)?.Fr is { Length: > 0 } fr ? fr : $"Sort #{index}";
+        index < 0 ? "Attaque auto"
+        : Find(index) is { } entry ? (entry.Fr is { Length: > 0 } fr ? fr : entry.En is { Length: > 0 } en ? en : $"Sort #{index}")
+        : $"Sort #{index}";
 
     public static SpellCatalog FromJson(string json) =>
-        new(JsonSerializer.Deserialize<List<SpellEntry>>(json, Json) ?? new List<SpellEntry>());
+        new(JsonSerializer.Deserialize<List<SpellEntry?>>(json, Json) ?? new List<SpellEntry?>());
 
     public static string ToJson(IEnumerable<SpellEntry> entries) =>
         JsonSerializer.Serialize(entries, new JsonSerializerOptions

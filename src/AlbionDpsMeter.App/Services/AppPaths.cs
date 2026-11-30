@@ -23,11 +23,20 @@ public static class AppPaths
         return folder;
     }
 
+    /// <summary>Au-delà, errors.log est mis de côté en errors.log.old : une erreur répétée à chaque paquet ne remplit pas le disque.</summary>
+    private const long MaxErrorLogBytes = 1024 * 1024;
+    private static readonly object ErrorLock = new();
+
     public static void LogError(Exception ex)
     {
         try
         {
-            File.AppendAllText(Errors, $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {ex}\n\n");
+            lock (ErrorLock)
+            {
+                var info = new FileInfo(Errors);
+                if (info.Exists && info.Length > MaxErrorLogBytes) File.Move(Errors, Errors + ".old", overwrite: true);
+                File.AppendAllText(Errors, $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {ex}\n\n");
+            }
         }
         catch
         {

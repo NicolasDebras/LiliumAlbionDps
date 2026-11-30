@@ -154,6 +154,19 @@ public class IdentificationTests
     }
 
     [Fact]
+    public void Full_pending_list_forgets_the_quietest_author_not_the_newcomer()
+    {
+        // Une zone pleine de mobs ne doit pas empêcher de rendre ses coups à un joueur vu plus tard.
+        var meter = new DamageMeter();
+        for (var id = 0; id < DamageMeter.MaxPendingEntities; id++) meter.RecordHealthChange(1, 1000 + id, -1, T0);
+        meter.RecordHealthChange(1, 7, -250, T0.AddSeconds(5));
+        Assert.Equal(DamageMeter.MaxPendingEntities, meter.PendingHitCount);
+
+        meter.RegisterPlayer(7, "Alice");
+        Assert.Equal(250, Assert.Single(meter.Snapshot().Players).Damage);
+    }
+
+    [Fact]
     public void Join_response_starts_a_new_zone_in_the_router()
     {
         var codes = new AlbionCodes();

@@ -5,6 +5,8 @@ namespace AlbionDpsMeter.Core.Photon;
 /// <summary>
 /// Découpe un datagramme UDP Photon (en-tête de 12 octets puis commandes) et décode
 /// les messages fiables, non fiables et fragmentés. Les paquets chiffrés ou malformés sont ignorés.
+/// Une commande fiable renvoyée par le serveur (accusé de réception perdu) n'est traitée qu'une fois :
+/// sinon ses dégâts seraient comptés deux fois.
 /// Pas thread-safe : une instance par flux de capture.
 /// </summary>
 public sealed class PhotonPacketParser
@@ -28,6 +30,7 @@ public sealed class PhotonPacketParser
     private readonly IPhotonListener _listener;
     private readonly PhotonProtocol _protocol;
     private readonly Dictionary<int, FragmentBuffer> _fragments = new();
+    private readonly ReliableSequences _seen = new();
 
     /// <param name="protocol">Format de sérialisation des messages : Albion utilise Protocol18.</param>
     public PhotonPacketParser(IPhotonListener listener, PhotonProtocol protocol = PhotonProtocol.Protocol18)
@@ -41,12 +44,20 @@ public sealed class PhotonPacketParser
 
     public int PendingFragmentCount => _fragments.Count;
 
-    public void ReceivePacket(ReadOnlySpan<byte> payload)
+    /// <summary>Commandes fiables ignorées car déjà reçues (renvois du serveur).</summary>
+    public int DuplicateCount { get; private set; }
+
+    /// <param name="stream">
+    /// Sens et connexion du paquet (ex. ports source et destination) : les numéros de séquence fiables sont propres
+    /// à chaque sens, une requête du client et un événement du serveur peuvent porter le même.
+    /// </param>
+    public void ReceivePacket(ReadOnlySpan<byte> payload, int stream = 0)
     {
         if (payload.Length < PacketHeaderLength) return;
 
         var flags = payload[2];
         int commandCount = payload[3];
+        var challenge = BinaryPrimitives.ReadInt32BigEndian(payload[8..]);
         var offset = PacketHeaderLength;
         if (flags == CrcEnabledFlag) offset += 4;
 
@@ -55,11 +66,19 @@ public sealed class PhotonPacketParser
             if (payload.Length - offset < CommandHeaderLength) { MalformedCount++; return; }
 
             var commandType = payload[offset];
+            var channel = payload[offset + 1];
             var commandLength = BinaryPrimitives.ReadInt32BigEndian(payload[(offset + 4)..]);
             if (commandLength < CommandHeaderLength || commandLength > payload.Length - offset) { MalformedCount++; return; }
+            var sequence = BinaryPrimitives.ReadInt32BigEndian(payload[(offset + 8)..]);
 
             var body = payload.Slice(offset + CommandHeaderLength, commandLength - CommandHeaderLength);
             offset += commandLength;
+
+            if ((commandType is CommandSendReliable or CommandSendFragment) && !_seen.Add(stream, challenge, channel, sequence))
+            {
+                DuplicateCount++;
+                continue;
+            }
 
             switch (commandType)
             {
@@ -143,6 +162,42 @@ public sealed class PhotonPacketParser
             case MessageEvent: _listener.OnEvent(new PhotonEvent(reader.ReadByte(), reader.ReadParameterTable())); break;
             case MessageRequest: _listener.OnRequest(new PhotonRequest(reader.ReadByte(), reader.ReadParameterTable())); break;
             case MessageResponse: _listener.OnResponse(reader.ReadResponseBody()); break;
+        }
+    }
+
+    /// <summary>
+    /// Numéros de séquence fiables déjà vus, par sens, connexion (challenge, tiré à chaque connexion) et canal.
+    /// Fenêtre bornée : un renvoi arrive bien avant que 4096 autres commandes soient passées.
+    /// </summary>
+    private sealed class ReliableSequences
+    {
+        private const int WindowSize = 4096;
+        private const int MaxStreams = 32;
+
+        private readonly Dictionary<(int Stream, int Challenge, byte Channel), Window> _windows = new();
+        private long _uses;
+
+        /// <summary>Faux si la séquence a déjà été vue sur ce flux.</summary>
+        public bool Add(int stream, int challenge, byte channel, int sequence)
+        {
+            var key = (stream, challenge, channel);
+            if (!_windows.TryGetValue(key, out var window))
+            {
+                if (_windows.Count >= MaxStreams) _windows.Remove(_windows.MinBy(kv => kv.Value.LastUse).Key);
+                _windows[key] = window = new Window();
+            }
+            window.LastUse = ++_uses;
+            if (!window.Seen.Add(sequence)) return false;
+            window.Order.Enqueue(sequence);
+            if (window.Order.Count > WindowSize) window.Seen.Remove(window.Order.Dequeue());
+            return true;
+        }
+
+        private sealed class Window
+        {
+            public readonly HashSet<int> Seen = new();
+            public readonly Queue<int> Order = new();
+            public long LastUse;
         }
     }
 

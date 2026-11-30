@@ -66,22 +66,28 @@ public sealed class IconCache : IDisposable
                 try
                 {
                     using var response = await _http.GetAsync(IconUrls.SpellUrl(id));
-                    if (response.IsSuccessStatusCode)
-                    {
-                        bytes = await response.Content.ReadAsByteArrayAsync();
-                        await File.WriteAllBytesAsync(file, bytes);
-                    }
+                    if (response.IsSuccessStatusCode) bytes = await response.Content.ReadAsByteArrayAsync();
                 }
                 finally
                 {
                     _downloads.Release();
                 }
+                // Mise en cache seulement d'une image lisible : sinon un fichier abîmé bloquerait l'icône pour toujours.
+                if (bytes is { Length: > 0 } && TryDecode(bytes) is { } fresh)
+                {
+                    image = fresh;
+                    TryWrite(file, bytes);
+                }
             }
-            if (bytes is { Length: > 0 }) image = Decode(bytes);
+            else
+            {
+                image = TryDecode(bytes);
+                if (image is null) TryDelete(file); // cache abîmé (écriture coupée) : retéléchargé au prochain lancement
+            }
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException or UnauthorizedAccessException or NotSupportedException or FileFormatException)
+        catch (Exception ex)
         {
-            // hors ligne, CDN indisponible, fichier de cache illisible : on s'en passe pour cette session
+            // hors ligne, CDN indisponible, dossier inaccessible : on s'en passe pour cette session
             if (ex is not HttpRequestException and not TaskCanceledException) AppPaths.LogError(ex);
         }
 
@@ -98,6 +104,24 @@ public sealed class IconCache : IDisposable
         {
             foreach (var callback in callbacks) callback(image);
         });
+    }
+
+    private static BitmapImage? TryDecode(byte[] bytes)
+    {
+        try { return Decode(bytes); }
+        catch (Exception) { return null; } // pas une image (page d'erreur du CDN, fichier tronqué…)
+    }
+
+    private static void TryWrite(string file, byte[] bytes)
+    {
+        try { File.WriteAllBytes(file, bytes); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { TryDelete(file); }
+    }
+
+    private static void TryDelete(string file)
+    {
+        try { File.Delete(file); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 
     private static BitmapImage Decode(byte[] bytes)

@@ -4,7 +4,7 @@ using AlbionDpsMeter.Core.Albion;
 namespace AlbionDpsMeter.App.Services;
 
 /// <summary>
-/// Écrit chaque événement Albion reçu (code + paramètres) dans diagnostic.log.
+/// Écrit chaque événement Albion reçu, et les opérations (requêtes du client, réponses du serveur), dans diagnostic.log.
 /// Sert à retrouver les codes après un patch du jeu : taper un mannequin et chercher les valeurs de dégâts.
 /// </summary>
 public sealed class DiagnosticLog : IDisposable
@@ -32,10 +32,17 @@ public sealed class DiagnosticLog : IDisposable
 
     public void Write(int code, IReadOnlyDictionary<byte, object?> parameters)
     {
-        lock (_lock)
-        {
-            _writer?.WriteLine($"{DateTime.Now:HH:mm:ss.fff} {EventDump.Format(code, parameters)}");
-        }
+        lock (_lock) _writer?.WriteLine($"{DateTime.Now:HH:mm:ss.fff} {EventDump.Format(code, parameters)}");
+    }
+
+    public void WriteRequest(int code, IReadOnlyDictionary<byte, object?> parameters)
+    {
+        lock (_lock) _writer?.WriteLine($"{DateTime.Now:HH:mm:ss.fff} {EventDump.FormatRequest(code, parameters)}");
+    }
+
+    public void WriteResponse(int code, short returnCode, IReadOnlyDictionary<byte, object?> parameters)
+    {
+        lock (_lock) _writer?.WriteLine($"{DateTime.Now:HH:mm:ss.fff} {EventDump.FormatResponse(code, returnCode, parameters)}");
     }
 
     public void Dispose() => Enabled = false;

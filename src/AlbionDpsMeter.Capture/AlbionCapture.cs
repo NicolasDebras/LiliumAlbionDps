@@ -100,8 +100,10 @@ public sealed class AlbionCapture : IDisposable
             if (udp?.PayloadData is not { Length: > 0 } payload) return;
             Interlocked.Exchange(ref _lastPacketTicks, DateTime.UtcNow.Ticks);
 
+            // Sens du paquet : les numéros de séquence fiables (renvois ignorés) sont propres à chaque sens.
+            var stream = (udp.SourcePort << 16) | udp.DestinationPort;
             // Plusieurs interfaces peuvent appeler en parallèle : le parseur (fragments) n'est pas thread-safe.
-            lock (_parserLock) _parser.ReceivePacket(payload);
+            lock (_parserLock) _parser.ReceivePacket(payload, stream);
         }
         catch (Exception ex)
         {

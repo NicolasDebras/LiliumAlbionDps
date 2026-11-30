@@ -3,15 +3,27 @@ using System.Text;
 
 namespace AlbionDpsMeter.Core.Albion;
 
-/// <summary>Représentation texte compacte d'un événement, pour le journal de diagnostic.</summary>
+/// <summary>Représentation texte compacte d'un message Photon, pour le journal de diagnostic.</summary>
 public static class EventDump
 {
     private const int MaxArrayItems = 8;
+    /// <summary>Tableaux d'octets courts (guids…) écrits en hexadécimal ; au-delà, seulement leur taille.</summary>
+    private const int MaxHexBytes = 32;
 
-    public static string Format(int code, IReadOnlyDictionary<byte, object?> parameters)
+    /// <summary>Événement (serveur → client).</summary>
+    public static string Format(int code, IReadOnlyDictionary<byte, object?> parameters) => Format("event", code, parameters);
+
+    /// <summary>Requête d'opération du client (craft, achat, déplacement…).</summary>
+    public static string FormatRequest(int code, IReadOnlyDictionary<byte, object?> parameters) => Format("request", code, parameters);
+
+    /// <summary>Réponse du serveur à une opération, avec son code retour (0 = succès).</summary>
+    public static string FormatResponse(int code, short returnCode, IReadOnlyDictionary<byte, object?> parameters) =>
+        Format(returnCode == 0 ? "response" : $"response(ret={returnCode})", code, parameters);
+
+    private static string Format(string kind, int code, IReadOnlyDictionary<byte, object?> parameters)
     {
         var sb = new StringBuilder();
-        sb.Append("event ").Append(code).Append(" {");
+        sb.Append(kind).Append(' ').Append(code).Append(" {");
         var first = true;
         foreach (var (key, value) in parameters.OrderBy(kv => kv.Key))
         {
@@ -36,6 +48,23 @@ public static class EventDump
                 break;
             case byte[] bytes:
                 sb.Append("bytes[").Append(bytes.Length).Append(']');
+                if (bytes.Length is > 0 and <= MaxHexBytes) sb.Append(':').Append(Convert.ToHexString(bytes));
+                break;
+            case bool b:
+                sb.Append(b ? "true" : "false");
+                break;
+            case System.Collections.IDictionary map:
+                sb.Append('{');
+                var n = 0;
+                foreach (System.Collections.DictionaryEntry entry in map)
+                {
+                    if (n == MaxArrayItems) { sb.Append(", …+").Append(map.Count - MaxArrayItems); break; }
+                    if (n++ > 0) sb.Append(", ");
+                    AppendValue(sb, entry.Key);
+                    sb.Append(": ");
+                    AppendValue(sb, entry.Value);
+                }
+                sb.Append('}');
                 break;
             case Array array:
                 sb.Append('[');

@@ -26,6 +26,8 @@ l'option **Icônes des sorts** (coupée par défaut), le téléchargement des ic
 Seuls les auteurs connus comme **joueurs** sont comptés : les mobs ne figurent pas au classement
 (mais les dégâts qu'ils infligent aux joueurs comptent dans « Reçus »).
 Un soin compte quelle que soit la cible (allié, mannequin de soin…) ; les dégâts qu'un joueur s'inflige lui-même ne comptent pas.
+Quand le réseau perd un accusé de réception, le serveur renvoie le même message : le meter le reconnaît
+(numéro de séquence Photon) et ne compte ces dégâts qu'une fois.
 Les stats suivent le **nom** du joueur, pas son id, qui change à chaque zone (l'annuaire id → nom repart de zéro
 à chaque zone, pour qu'un mob ne récupère pas l'id d'un joueur de la zone précédente). Le jeu présente parfois un
 joueur déjà présent dans la nouvelle zone juste avant de confirmer l'arrivée : un joueur vu dans les 2 secondes
@@ -94,7 +96,8 @@ Les valeurs livrées sont un point de départ et doivent être **vérifiées en 
 
 Si le meter n'affiche plus rien :
 
-1. ⚙ → **Mode diagnostic** : tous les événements reçus sont écrits dans `diagnostic.log`.
+1. ⚙ → **Mode diagnostic** : tous les événements reçus, ainsi que les opérations (`request` du client, `response`
+   du serveur : craft, achats…), sont écrits dans `diagnostic.log` (remis à zéro à chaque activation).
 2. Frapper un mannequin d'entraînement, puis chercher dans le journal l'événement qui porte un float négatif
    correspondant aux dégâts. Il donne le code (`HealthUpdateEvent`) et les index de paramètres (`HealthUpdate`).
 3. Corriger `albion-codes.json`, puis relancer l'appli.

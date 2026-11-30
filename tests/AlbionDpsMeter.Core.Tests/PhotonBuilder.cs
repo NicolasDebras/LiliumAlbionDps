@@ -84,7 +84,7 @@ internal static class PhotonBuilder
         return w.ToArray();
     }
 
-    public static byte[] Reliable(byte[] message) => Command(6, message);
+    public static byte[] Reliable(byte[] message, int? sequence = null, byte channel = 0) => Command(6, message, sequence, channel);
 
     public static byte[] Unreliable(byte[] message)
     {
@@ -119,20 +119,25 @@ internal static class PhotonBuilder
         return result;
     }
 
-    public static byte[] Command(byte type, byte[] body)
+    private static int _sequence;
+
+    /// <summary>Numéro de séquence fiable : un nouveau à chaque commande (le parseur ignore les renvois), sauf s'il est donné.</summary>
+    public static byte[] Command(byte type, byte[] body, int? sequence = null, byte channel = 0)
     {
-        var w = new List<byte> { type, 0, 0, 0 };
+        var w = new List<byte> { type, channel, 0, 0 };
         Int32(w, 12 + body.Length);
-        Int32(w, 1); // numéro de séquence fiable
+        Int32(w, sequence ?? Interlocked.Increment(ref _sequence));
         w.AddRange(body);
         return w.ToArray();
     }
 
-    public static byte[] Packet(bool crc = false, params byte[][] commands)
+    public static byte[] Packet(bool crc = false, params byte[][] commands) => Packet(crc, 0, commands);
+
+    public static byte[] Packet(bool crc, int challenge, params byte[][] commands)
     {
         var w = new List<byte> { 0, 1, crc ? (byte)0xCC : (byte)0, (byte)commands.Length };
         Int32(w, 0); // horodatage
-        Int32(w, 0); // challenge
+        Int32(w, challenge);
         if (crc) Int32(w, 0);
         foreach (var c in commands) w.AddRange(c);
         return w.ToArray();

@@ -107,4 +107,14 @@ public class SpellCatalogTests
             File.Delete(path);
         }
     }
+
+    [Fact]
+    public void Hand_edited_file_with_duplicates_or_nulls_still_loads()
+    {
+        // Un spells.json copié par l'utilisateur ne doit jamais empêcher l'appli de démarrer.
+        var catalog = SpellCatalog.FromJson(
+            """[{"index":1,"id":"A","fr":"Ancien","en":"Old"},null,{"index":1,"id":"A","fr":"","en":"Fireball"}]""");
+        Assert.Equal(1, catalog.Count);
+        Assert.Equal("Fireball", catalog.Name(1)); // français vide : anglais
+    }
 }

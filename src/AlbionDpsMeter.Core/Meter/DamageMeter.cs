@@ -255,7 +255,9 @@ public sealed class DamageMeter
     {
         if (!_pending.TryGetValue(causerId, out var hits))
         {
-            if (_pending.Count >= MaxPendingEntities) return; // beaucoup de mobs : on n'en garde pas plus
+            // Beaucoup de mobs (jamais identifiés) : on oublie l'auteur resté muet le plus longtemps, plutôt que de
+            // ne plus rien garder pour un joueur qui arrive dans le champ de vision.
+            if (_pending.Count >= MaxPendingEntities) _pending.Remove(_pending.MinBy(kv => kv.Value[^1].Timestamp).Key);
             _pending[causerId] = hits = new List<PendingHit>();
         }
         if (hits.Count >= MaxPendingHitsPerEntity) hits.RemoveAt(0);
