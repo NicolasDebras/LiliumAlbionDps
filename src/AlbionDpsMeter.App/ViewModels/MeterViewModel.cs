@@ -379,7 +379,8 @@ public sealed class MeterViewModel : ObservableObject, IDisposable
         if (HasError || _capture is null || _capture.OpenedDeviceCount == 0) return;
         if (now < _noticeUntil) return; // message ponctuel (résumé copié, écoute relancée) : laissé quelques secondes
         if (_meter.LocalPlayerName is { } name)
-            Status = $"{name} · {_capture.OpenedDeviceCount} interface(s)" + (_settings.Diagnostic ? " · diagnostic" : "");
+            Status = $"{name} · {_capture.OpenedDeviceCount} interface(s)"
+                + (_settings.Diagnostic ? $" · diagnostic · {_capture.DuplicateCount} renvoi(s) ignoré(s)" : "");
         else if (NeedsZoneChange)
             Status = $"Joueurs non identifiés — {IdentifyHint}";
     }

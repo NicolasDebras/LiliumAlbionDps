@@ -28,6 +28,9 @@ public sealed class AlbionCapture : IDisposable
 
     public int MalformedCount { get { lock (_parserLock) return _parser.MalformedCount; } }
 
+    /// <summary>Messages renvoyés par le serveur (accusé de réception perdu ou en retard), ignorés.</summary>
+    public int DuplicateCount { get { lock (_parserLock) return _parser.DuplicateCount; } }
+
     /// <summary>Heure (UTC) du dernier paquet du jeu reçu, null si aucun depuis l'ouverture.</summary>
     public DateTime? LastPacketUtc
     {
