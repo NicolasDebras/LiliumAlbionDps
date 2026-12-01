@@ -158,14 +158,15 @@ public sealed class AlbionMessageRouter : IPhotonListener
     }
 
     /// <summary>
-    /// Le jeu envoie régulièrement ces événements pour chaque membre du groupe présent dans la zone : on retrouve
-    /// ainsi un groupe formé avant le lancement, sans le quitter ni changer de zone. Le joueur local n'y compte pas
+    /// En PvE, le jeu envoie ces événements pour chaque membre du groupe présent dans la zone : on retrouve
+    /// ainsi un groupe formé avant le lancement, sans le quitter ni changer de zone. En ZvZ ils citent tous les
+    /// participants : voir <see cref="DamageMeter.AddSeenPartyMember"/>. Le joueur local n'y compte pas
     /// (il est toujours de son groupe) : sinon il suffirait de lui pour croire le groupe détecté.
     /// </summary>
     private void HandlePartyMemberSeen(IReadOnlyDictionary<byte, object?> p)
     {
         if (Get(p, _codes.Party.SeenName) is string name && name.Length > 0 && name != _meter.LocalPlayerName)
-            _meter.AddPartyMember(name);
+            _meter.AddSeenPartyMember(name);
     }
 
     private static string? Guid(object? value) => value is byte[] { Length: 16 } bytes ? Convert.ToHexString(bytes) : null;

@@ -24,6 +24,14 @@ public sealed class DamageMeter
     private readonly Dictionary<long, List<PendingHit>> _pending = new();
     /// <summary>Groupe : nom → guid (null si ajouté à la main ou par mise à jour de membre).</summary>
     private readonly Dictionary<string, string?> _party = new(StringComparer.Ordinal);
+    /// <summary>Membres déduits par <see cref="AddSeenPartyMember"/> (retirés si l'heuristique s'emballe).</summary>
+    private readonly HashSet<string> _seenMembers = new(StringComparer.Ordinal);
+    /// <summary>Liste exacte donnée par le jeu (on rejoint ou crée le groupe) : l'heuristique ne sert plus.</summary>
+    private bool _partyFromGame;
+    private bool _seenHeuristicOff;
+
+    /// <summary>Taille maximale d'un groupe dans Albion, joueur local compris.</summary>
+    public const int MaxPartySize = 20;
     private bool _sawHealthEvents;
     private readonly List<FightDetail> _history = new();
     private Fight _fight = new();
@@ -81,8 +89,33 @@ public sealed class DamageMeter
     {
         lock (_lock)
         {
-            _party.Clear();
+            ClearPartyLocked();
             foreach (var (name, guid) in members) AddPartyMemberLocked(name, guid);
+            _partyFromGame = true;
+        }
+    }
+
+    /// <summary>
+    /// Joueur aperçu dans un événement qui concerne d'habitude le groupe (partage de fame, crédits de kill), pour
+    /// retrouver un groupe formé avant le lancement. Ignoré si le jeu a déjà donné la liste exacte. En ZvZ, ces
+    /// événements citent tous les participants (alliés et ennemis) : au-delà de <see cref="MaxPartySize"/>
+    /// ce n'est plus un groupe, les joueurs ajoutés ainsi sont retirés et l'heuristique coupée jusqu'au prochain groupe.
+    /// </summary>
+    public void AddSeenPartyMember(string name)
+    {
+        lock (_lock)
+        {
+            if (_partyFromGame || _seenHeuristicOff || string.IsNullOrWhiteSpace(name) || _party.ContainsKey(name)) return;
+            var others = _party.Keys.Count(n => n != _localName);
+            if (name != _localName && others + 1 >= MaxPartySize)
+            {
+                foreach (var seen in _seenMembers) _party.Remove(seen);
+                _seenMembers.Clear();
+                _seenHeuristicOff = true;
+                return;
+            }
+            _party[name] = null;
+            _seenMembers.Add(name);
         }
     }
 
@@ -99,7 +132,11 @@ public sealed class DamageMeter
 
     public void RemovePartyMember(string name)
     {
-        lock (_lock) _party.Remove(name);
+        lock (_lock)
+        {
+            _party.Remove(name);
+            _seenMembers.Remove(name);
+        }
     }
 
     /// <summary>
@@ -113,7 +150,7 @@ public sealed class DamageMeter
             var leaving = _party.Where(kv => kv.Value == guid).Select(kv => kv.Key).ToList();
             if ((_localGuid is not null && guid == _localGuid) || (_localName is { } me && leaving.Contains(me, StringComparer.Ordinal)))
             {
-                _party.Clear();
+                ClearPartyLocked();
                 return;
             }
             foreach (var name in leaving) _party.Remove(name);
@@ -122,7 +159,15 @@ public sealed class DamageMeter
 
     public void ClearParty()
     {
-        lock (_lock) _party.Clear();
+        lock (_lock) ClearPartyLocked();
+    }
+
+    private void ClearPartyLocked()
+    {
+        _party.Clear();
+        _seenMembers.Clear();
+        _partyFromGame = false;
+        _seenHeuristicOff = false;
     }
 
     /// <summary>

@@ -42,7 +42,9 @@ calculés sur le groupe. La composition vient des événements de groupe du jeu 
 `PartyPlayerLeft`, `PartyDisbanded`, `PartyPlayerUpdated`). Le jeu ne renvoie **pas** la liste du groupe à un
 changement de zone : un groupe formé avant le lancement du meter est retrouvé grâce aux événements que le jeu envoie
 régulièrement pour chaque membre présent (`PartyMemberSeenEvents`), en quelques secondes, sans quitter le groupe ni
-déco/reco. En attendant, la page principale le dit : passer sur « Tous » puis clic droit sur un joueur → « Ajouter à
+déco/reco. Ces événements ne servent plus dès que le jeu a donné la liste exacte ; en ZvZ ils citent tous les
+participants, alliés comme ennemis : s'ils dépassent la taille d'un groupe (20), les joueurs déduits ainsi sont retirés.
+En attendant, la page principale le dit : passer sur « Tous » puis clic droit sur un joueur → « Ajouter à
 mon groupe ». Seul, votre groupe, c'est vous.
 
 ## Installation

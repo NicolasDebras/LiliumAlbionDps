@@ -114,6 +114,37 @@ public class PartyTests
     }
 
     [Fact]
+    public void Member_seen_events_are_ignored_once_the_game_gave_the_exact_list()
+    {
+        // Vu en ZvZ : 230 donne le groupe, puis 278 cite tous les joueurs qui touchent une cible (alliés, ennemis).
+        Event(_codes.PartyJoinedEvent, new() { [_codes.Party.JoinedNames] = new[] { "Nico", "Alice" }, [_codes.Party.JoinedGuids] = G(1).Concat(G(2)).ToArray() });
+        Event(_codes.PartyMemberSeenEvents[0], new() { [0] = 52979L, [1] = "Bob", [_codes.Party.SeenName] = "Random", [4] = 8097, [5] = 1L });
+        Event(_codes.PartyMemberSeenEvents[0], new() { [0] = 56279L, [_codes.Party.SeenName] = "Bob", [3] = true, [5] = 3487500L });
+
+        Assert.Equal(new[] { "Alice", "Nico" }, _meter.PartyMembers.Order());
+        Event(_codes.PartyPlayerJoinedEvent, new() { [_codes.Party.PlayerGuid] = G(3), [_codes.Party.PlayerName] = "Bob" });
+        Assert.True(_meter.IsInParty("Bob"));
+    }
+
+    [Fact]
+    public void Member_seen_events_citing_more_players_than_a_party_are_dropped()
+    {
+        // Meter lancé en pleine ZvZ (pas de liste du jeu) : le partage de fame d'un kill cite des dizaines de joueurs.
+        var seen = _codes.PartyMemberSeenEvents[0];
+        _meter.AddPartyMember("Alice"); // ajoutée à la main : gardée
+        for (var i = 0; i < DamageMeter.MaxPartySize + 5; i++)
+            Event(seen, new() { [0] = 56279L, [_codes.Party.SeenName] = $"Zvz{i}", [3] = true, [5] = 3487500L });
+
+        Assert.Equal(new[] { "Alice", "Nico" }, _meter.PartyMembers.Order());
+        Event(seen, new() { [_codes.Party.SeenName] = "Bob" });
+        Assert.False(_meter.IsInParty("Bob")); // coupé jusqu'au prochain groupe
+
+        Event(_codes.PartyDisbandedEvent, new());
+        Event(seen, new() { [_codes.Party.SeenName] = "Bob" });
+        Assert.True(_meter.IsInParty("Bob"));
+    }
+
+    [Fact]
     public void Leaving_the_party_myself_clears_it()
     {
         _meter.SetLocalPlayer(1, "Nico", Convert.ToHexString(G(1)));
