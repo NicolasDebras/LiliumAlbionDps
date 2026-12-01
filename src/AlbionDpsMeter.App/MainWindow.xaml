@@ -6,7 +6,7 @@
         Title="Lilium DPS Meter"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         ResizeMode="CanResizeWithGrip" ShowInTaskbar="True"
-        MinWidth="760" MinHeight="480"
+        MinWidth="900" MinHeight="560"
         FontFamily="{StaticResource UiFont}" Foreground="{StaticResource Text}"
         TextOptions.TextFormattingMode="Display"
         Icon="Themes/lilium.ico">
@@ -92,6 +92,13 @@
         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
           <TextBlock Text="LILIUM" FontSize="15" FontWeight="ExtraBold" Foreground="{StaticResource Gradient}" />
           <TextBlock Text=" · DPS METER" FontSize="15" FontWeight="Bold" Foreground="{StaticResource TextMuted}" />
+          <Border Margin="18,0,0,0" Background="{StaticResource Bg2}" BorderBrush="{StaticResource BorderSoft}" BorderThickness="1" CornerRadius="9" Padding="2" VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal">
+              <RadioButton Style="{StaticResource SegmentButton}" GroupName="MainView" Content="Combats" IsChecked="{Binding ShowFights}" />
+              <RadioButton Style="{StaticResource SegmentButton}" GroupName="MainView" Content="Session PvP" IsChecked="{Binding ShowPvp}"
+                           ToolTip="Le groupe contre les joueurs sur toute la soirée : kills, morts, dégâts, kill fame" />
+            </StackPanel>
+          </Border>
         </StackPanel>
         <StackPanel Grid.Column="1" Orientation="Horizontal">
           <Button Style="{StaticResource IconButton}" Content="&#xE72C;" ToolTip="Nouveau combat (archive le combat en cours)" Command="{Binding ResetCommand}" />
@@ -168,7 +175,7 @@
       </StackPanel>
 
       <!-- Chiffres clés du combat affiché + fame -->
-      <Grid Grid.Row="2" Margin="16,0,16,12">
+      <Grid Grid.Row="2" Margin="16,0,16,12" Visibility="{Binding ShowFights, Converter={StaticResource BoolToVisibility}}">
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="*" />
           <ColumnDefinition Width="*" />
@@ -228,9 +235,9 @@
       </Grid>
 
       <!-- Contenu : combats à gauche, tableau + sorts + courbe à droite -->
-      <Grid Grid.Row="3" Margin="16,0,16,10">
+      <Grid Grid.Row="3" Margin="16,0,16,10" Visibility="{Binding ShowFights, Converter={StaticResource BoolToVisibility}}">
         <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="210" />
+          <ColumnDefinition Width="230" />
           <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
@@ -511,6 +518,180 @@
               </DockPanel>
             </Border>
           </Grid>
+        </Grid>
+      </Grid>
+
+      <!-- Session PvP du groupe : à la place des chiffres clés et du contenu des combats -->
+      <Grid Grid.Row="2" Grid.RowSpan="2" Margin="16,0,16,10"
+            Visibility="{Binding ShowPvp, Converter={StaticResource BoolToVisibility}}">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Grid Margin="0,0,0,12">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="1.4*" />
+          </Grid.ColumnDefinitions>
+          <Border Style="{StaticResource Card}" Margin="0,0,8,0" ToolTip="Kills annoncés par le jeu dont le tueur est du groupe">
+            <StackPanel>
+              <TextBlock Style="{StaticResource StatLabel}" Text="Kills du groupe" />
+              <TextBlock Style="{StaticResource StatValue}" Text="{Binding Pvp.Kills}" Foreground="{StaticResource Success}" />
+            </StackPanel>
+          </Border>
+          <Border Grid.Column="1" Style="{StaticResource Card}" Margin="0,0,8,0">
+            <StackPanel>
+              <TextBlock Style="{StaticResource StatLabel}" Text="Morts du groupe" />
+              <TextBlock Style="{StaticResource StatValue}" Text="{Binding Pvp.Deaths}" Foreground="{StaticResource Danger}" />
+            </StackPanel>
+          </Border>
+          <Border Grid.Column="2" Style="{StaticResource Card}" Margin="0,0,8,0" ToolTip="Ta kill fame (le jeu n'envoie pas celle des autres)">
+            <StackPanel>
+              <TextBlock Style="{StaticResource StatLabel}" Text="Kill fame" />
+              <TextBlock Style="{StaticResource StatValue}" Text="{Binding Pvp.KillFame}" Foreground="{StaticResource Gradient}" />
+            </StackPanel>
+          </Border>
+          <Border Grid.Column="3" Style="{StaticResource Card}" Margin="0,0,8,0" ToolTip="Secondes où le groupe a donné ou reçu des coups de joueurs : base du DPS">
+            <StackPanel>
+              <TextBlock Style="{StaticResource StatLabel}" Text="Temps de combat" />
+              <TextBlock Style="{StaticResource StatValue}" Text="{Binding Pvp.ActiveTime}" />
+            </StackPanel>
+          </Border>
+          <Border Grid.Column="4" Style="{StaticResource Card}">
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+              </Grid.ColumnDefinitions>
+              <StackPanel>
+                <TextBlock Style="{StaticResource StatLabel}" Text="Session depuis" />
+                <TextBlock Style="{StaticResource StatValue}" Text="{Binding Pvp.Since}" />
+              </StackPanel>
+              <Button Grid.Column="1" Style="{StaticResource IconButton}" Content="&#xE777;" VerticalAlignment="Top"
+                      ToolTip="Nouvelle session PvP (remet kills, morts et dégâts à zéro)" Command="{Binding Pvp.ResetCommand}" />
+            </Grid>
+          </Border>
+        </Grid>
+
+        <Grid Grid.Row="1">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="10" />
+            <ColumnDefinition Width="340" />
+          </Grid.ColumnDefinitions>
+
+          <!-- Tableau des membres du groupe -->
+          <Border Style="{StaticResource Card}" Padding="6,8">
+            <DockPanel>
+              <TextBlock DockPanel.Dock="Top" Margin="6,0,2,6" TextTrimming="CharacterEllipsis">
+                <Run Text="GROUPE CONTRE JOUEURS" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextMuted}" />
+                <Run Text="·" Foreground="{StaticResource TextFaint}" />
+                <Run Text="mobs exclus, toute la soirée (« Nouveau combat » ne remet pas à zéro)" FontSize="11" Foreground="{StaticResource TextFaint}" />
+              </TextBlock>
+              <Grid>
+                <DataGrid x:Name="PvpGrid" Style="{StaticResource DetailGrid}" ItemsSource="{Binding Pvp.Rows}">
+                  <DataGrid.Columns>
+                    <DataGridTextColumn Header="Joueur" Binding="{Binding Name}" Width="*" MinWidth="110"
+                                        HeaderStyle="{StaticResource GridHeaderLeft}">
+                      <DataGridTextColumn.ElementStyle>
+                        <Style TargetType="TextBlock">
+                          <Setter Property="FontWeight" Value="SemiBold" />
+                          <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsLocal}" Value="True">
+                              <Setter Property="Foreground" Value="{StaticResource Lilac}" />
+                            </DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </DataGridTextColumn.ElementStyle>
+                    </DataGridTextColumn>
+                    <DataGridTextColumn Header="Guilde" Binding="{Binding Guild}" Width="90" HeaderStyle="{StaticResource GridHeaderLeft}">
+                      <DataGridTextColumn.ElementStyle>
+                        <Style TargetType="TextBlock">
+                          <Setter Property="Foreground" Value="{StaticResource TextMuted}" />
+                          <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                        </Style>
+                      </DataGridTextColumn.ElementStyle>
+                    </DataGridTextColumn>
+                    <DataGridTextColumn Header="Kills" Binding="{Binding Kills}" SortMemberPath="Kills" Width="52" ElementStyle="{StaticResource NumCellStrong}" />
+                    <DataGridTextColumn Header="Morts" Binding="{Binding Deaths}" SortMemberPath="Deaths" Width="56" ElementStyle="{StaticResource NumCell}" />
+                    <DataGridTextColumn Header="Dégâts" Binding="{Binding DamageText}" SortMemberPath="Damage" Width="80" ElementStyle="{StaticResource NumCellStrong}" />
+                    <DataGridTextColumn Header="DPS" Binding="{Binding DpsText}" SortMemberPath="Dps" Width="62" ElementStyle="{StaticResource NumCell}" />
+                    <DataGridTextColumn Header="Soins" Binding="{Binding HealText}" SortMemberPath="Heal" Width="72" ElementStyle="{StaticResource NumCellStrong}" />
+                    <DataGridTextColumn Header="HPS" Binding="{Binding HpsText}" SortMemberPath="Hps" Width="58" ElementStyle="{StaticResource NumCell}" />
+                    <DataGridTextColumn Header="Reçus" Binding="{Binding DamageTakenText}" SortMemberPath="DamageTaken" Width="70" ElementStyle="{StaticResource NumCellMuted}" />
+                  </DataGrid.Columns>
+                </DataGrid>
+                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False"
+                            Visibility="{Binding Pvp.IsEmpty, Converter={StaticResource BoolToVisibility}}">
+                  <TextBlock Text="&#xE7FC;" FontFamily="{StaticResource IconFont}" FontSize="26" Foreground="{StaticResource LilacDeep}" HorizontalAlignment="Center" />
+                  <TextBlock Text="Pas encore de combat contre des joueurs…" FontSize="12" Foreground="{StaticResource TextFaint}" Margin="0,6,0,0" HorizontalAlignment="Center" />
+                </StackPanel>
+              </Grid>
+            </DockPanel>
+          </Border>
+
+          <!-- Fil des kills du groupe -->
+          <Border Grid.Column="2" Style="{StaticResource Card}">
+            <DockPanel>
+              <TextBlock DockPanel.Dock="Top" Style="{StaticResource CardTitle}" Text="KILLS ET MORTS DU GROUPE" Margin="0,0,0,8" />
+              <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource StatLabel}" TextWrapping="Wrap" Margin="0,8,0,0"
+                         Text="Annonces de mort reçues par ton client (à portée). Le jeu n'envoie pas les assists." />
+              <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <ItemsControl ItemsSource="{Binding Pvp.Feed}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="{x:Type vm:KillRowViewModel}">
+                      <Grid Margin="0,0,0,6">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="58" />
+                          <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="{Binding Time}" FontSize="11" Foreground="{StaticResource TextFaint}" VerticalAlignment="Top" Margin="0,1,0,0" />
+                        <StackPanel Grid.Column="1">
+                          <TextBlock FontSize="12" TextTrimming="CharacterEllipsis">
+                            <Run Text="{Binding Killer, Mode=OneWay}" FontWeight="SemiBold">
+                              <Run.Style>
+                                <Style TargetType="Run">
+                                  <Setter Property="Foreground" Value="{StaticResource Text}" />
+                                  <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsKill}" Value="True">
+                                      <Setter Property="Foreground" Value="{StaticResource Success}" />
+                                    </DataTrigger>
+                                  </Style.Triggers>
+                                </Style>
+                              </Run.Style>
+                            </Run>
+                            <Run Text=" → " Foreground="{StaticResource TextFaint}" />
+                            <Run Text="{Binding Victim, Mode=OneWay}" FontWeight="SemiBold">
+                              <Run.Style>
+                                <Style TargetType="Run">
+                                  <Setter Property="Foreground" Value="{StaticResource Text}" />
+                                  <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsDeath}" Value="True">
+                                      <Setter Property="Foreground" Value="{StaticResource Danger}" />
+                                    </DataTrigger>
+                                  </Style.Triggers>
+                                </Style>
+                              </Run.Style>
+                            </Run>
+                          </TextBlock>
+                          <TextBlock FontSize="10.5" Foreground="{StaticResource TextFaint}" TextTrimming="CharacterEllipsis">
+                            <Run Text="{Binding KillerGuild, Mode=OneWay}" />
+                            <Run Text=" → " />
+                            <Run Text="{Binding VictimGuild, Mode=OneWay}" />
+                          </TextBlock>
+                        </StackPanel>
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
+            </DockPanel>
+          </Border>
         </Grid>
       </Grid>
 

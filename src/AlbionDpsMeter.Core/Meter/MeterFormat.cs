@@ -100,4 +100,27 @@ public static class MeterFormat
         sb.Append("```");
         return sb.ToString();
     }
+
+    /// <summary>Résumé Discord de la session PvP du groupe : K/M, dégâts sur joueurs, soins.</summary>
+    public static string PvpSummary(PvpSnapshot pvp, int top = 10)
+    {
+        var sb = new StringBuilder();
+        sb.Append("🗡️ Session PvP — ").Append(pvp.Kills).Append(" kills / ").Append(pvp.Deaths).Append(" morts")
+          .Append(" — ").Append(Duration(pvp.ActiveTime)).Append(" de combat");
+        if (pvp.KillFame > 0) sb.Append(" — ").Append(Compact(pvp.KillFame)).Append(" kill fame");
+        sb.Append('\n').Append("```\n");
+        var rank = 1;
+        foreach (var p in pvp.Players.Take(top))
+        {
+            sb.Append(rank++.ToString().PadLeft(2)).Append(". ")
+              .Append(p.Name.PadRight(16))
+              .Append($"{p.Kills}/{p.Deaths}".PadLeft(6))
+              .Append("  ").Append(Compact(p.Damage).PadLeft(7))
+              .Append("  ").Append((Compact(p.Dps) + "/s").PadLeft(8))
+              .Append("  soins ").Append(Compact(p.Heal).PadLeft(6))
+              .Append('\n');
+        }
+        sb.Append("```");
+        return sb.ToString();
+    }
 }

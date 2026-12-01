@@ -47,6 +47,7 @@ public sealed class AlbionMessageRouter : IPhotonListener
         else if (code == _codes.NewCharacterEvent) HandleNewCharacter(p);
         else if (code == _codes.UpdateFameEvent) HandleFame(p);
         else if (code == _codes.NewItemEvent) HandleNewItem(p);
+        else if (code == _codes.KillEvent) HandleKill(p);
         else if (code == _codes.PartyJoinedEvent) HandlePartyJoined(p);
         else if (code == _codes.PartyPlayerJoinedEvent) HandlePartyPlayerJoined(p);
         else if (code == _codes.PartyPlayerLeftEvent) HandlePartyPlayerLeft(p);
@@ -72,7 +73,7 @@ public sealed class AlbionMessageRouter : IPhotonListener
         var id = AsLong(Get(p, _codes.Join.ObjectId));
         if (id is null || Get(p, _codes.Join.Name) is not string name || name.Length == 0) return;
         _meter.ChangeZone(_clock()); // nouveaux ids d'objets : l'annuaire de l'ancienne zone est périmé
-        _meter.SetLocalPlayer(id.Value, name, Guid(Get(p, _codes.Join.Guid)));
+        _meter.SetLocalPlayer(id.Value, name, Guid(Get(p, _codes.Join.Guid)), Get(p, _codes.Join.Guild) as string);
         ZoneJoined?.Invoke(name);
     }
 
@@ -230,6 +231,13 @@ public sealed class AlbionMessageRouter : IPhotonListener
         object[] items => items.OfType<string>().Where(n => !string.IsNullOrWhiteSpace(n)).ToList(),
         _ => new List<string>(),
     };
+
+    private void HandleKill(IReadOnlyDictionary<byte, object?> p)
+    {
+        var k = _codes.Kill;
+        if (Get(p, k.KillerName) is not string killer || Get(p, k.VictimName) is not string victim) return;
+        _meter.RecordKill(_clock(), killer, Get(p, k.KillerGuild) as string, victim, Get(p, k.VictimGuild) as string);
+    }
 
     private void HandleNewCharacter(IReadOnlyDictionary<byte, object?> p)
     {

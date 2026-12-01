@@ -6,6 +6,9 @@ DPS meter pour **Albion Online** (client lourd Windows, WPF / .NET 8) au thème 
   moyenne, plus gros coup), répartition **par sort** et **courbe dans le temps** du joueur sélectionné,
   **historique** des 10 derniers combats et **fame** gagnée (combat, cumulée depuis le lancement, fame/heure),
   la cumulée répartie en **PvE**, **kill fame** (PvP) et **craft**.
+- **Session PvP** (page principale, « Combats / Session PvP ») : votre groupe contre les joueurs sur toute la soirée,
+  tous combats confondus : kills, morts, dégâts et soins sur des joueurs (mobs exclus), DPS sur le temps de combat,
+  dégâts reçus, kill fame, et le fil des kills et morts du groupe.
 - **Mode compact** : la petite fenêtre par-dessus le jeu, qui classe les joueurs par dégâts ou par soins
   et copie un résumé à coller sur Discord.
 
@@ -14,15 +17,17 @@ DPS meter pour **Albion Online** (client lourd Windows, WPF / .NET 8) au thème 
 Le meter **écoute passivement** le trafic UDP du jeu (protocole Photon, ports 5055/5056) avec Npcap,
 comme les outils de stats tolérés par Sandbox Interactive. Il ne lit pas la mémoire du jeu,
 n'injecte rien, ne modifie rien et n'envoie aucune donnée de jeu. Ses seules requêtes réseau : la recherche
-d'une nouvelle version sur les Releases GitHub au démarrage (désactivable, voir « Mises à jour ») et, si vous activez
-l'option **Icônes des sorts** (coupée par défaut), le téléchargement des icônes sur le CDN officiel
-`render.albiononline.com` (seul l'identifiant public du sort est demandé ; icônes gardées dans `icons\`).
+d'une nouvelle version sur les Releases GitHub au démarrage (désactivable, voir « Mises à jour ») et, avec l'option
+**Icônes des sorts** (activée par défaut, ⚙ pour la couper), le téléchargement des icônes sur le CDN officiel
+`render.albiononline.com` (seul l'identifiant public du sort est demandé ; icônes gardées dans `icons\`, une seule
+fois par sort).
 
 - `HealthUpdate` / `HealthUpdates` : variation de vie d'une cible et auteur. Négative : dégâts, positive : soin.
   Le paramètre « sort » donne l'index du sort dans `spells.xml` du jeu : il sert à la répartition par sort.
 - `NewCharacter` : associe les ids d'objets aux noms des joueurs visibles.
-- Réponse `Join` (changement de zone) : identifie le joueur local, mis en avant dans le classement.
+- Réponse `Join` (changement de zone) : identifie le joueur local et sa guilde, mis en avant dans le classement.
 - `UpdateFame` : fame gagnée par le joueur local (le jeu n'envoie pas celle des autres).
+- `Kill` : un joueur en tue un autre à portée (victime, tueur, guildes) ; le jeu n'envoie pas les assists.
 
 Seuls les auteurs connus comme **joueurs** sont comptés : les mobs ne figurent pas au classement
 (mais les dégâts qu'ils infligent aux joueurs comptent dans « Reçus »).
@@ -41,10 +46,10 @@ dans la même zone.
 **Mon groupe** (activé par défaut) : seuls vos dégâts et ceux de votre groupe sont affichés, parts et totaux
 calculés sur le groupe. La composition vient des événements de groupe du jeu (`PartyJoined`, `PartyPlayerJoined`,
 `PartyPlayerLeft`, `PartyDisbanded`, `PartyPlayerUpdated`). Le jeu ne renvoie **pas** la liste du groupe à un
-changement de zone : un groupe formé avant le lancement du meter est retrouvé grâce aux événements que le jeu envoie
-régulièrement pour chaque membre présent (`PartyMemberSeenEvents`), en quelques secondes, sans quitter le groupe ni
-déco/reco. Ces événements ne servent plus dès que le jeu a donné la liste exacte ; en ZvZ ils citent tous les
-participants, alliés comme ennemis : s'ils dépassent la taille d'un groupe (20), les joueurs déduits ainsi sont retirés.
+changement de zone : un groupe formé avant le lancement du meter est retrouvé grâce au loot ramassé, que le jeu
+n'annonce en PvE que pour les membres du groupe (`PartyMemberSeenEvents`), sans quitter le groupe ni déco/reco.
+Ces événements ne servent plus dès que le jeu a donné la liste exacte ; en ZvZ ils citent tous ceux qui pillent un
+corps, alliés comme ennemis : s'ils dépassent la taille d'un groupe (20), les joueurs déduits ainsi sont retirés.
 En attendant, la page principale le dit : passer sur « Tous » puis clic droit sur un joueur → « Ajouter à
 mon groupe ». Seul, votre groupe, c'est vous.
 
@@ -76,6 +81,13 @@ les autres restent dans le tableau). En **Tableau**, cliquer un en-tête de colo
 moyenne sur 5 s) de ce joueur, un combat à gauche pour revoir un combat archivé. Le bouton image de la carte « Sorts »
 (ou ⚙ → « Icônes des sorts ») affiche l'icône de chaque sort. La fame cumulée (depuis le lancement) se remet à zéro
 avec le bouton ⟲ de la tuile fame (elle n'est pas effacée par « Nouveau combat »).
+Un effet que le jeu ne traduit pas (`HOLYORB_EFFECT`) prend le nom de son sort suivi de « (effet) ».
+
+**Session PvP** (bascule en haut de la page principale) : seulement les membres de votre groupe, seulement contre
+des joueurs. Un soin compte s'il tombe pendant un affrontement (15 s autour de dégâts entre joueurs), pas en donjon.
+Le DPS est calculé sur le temps de combat contre des joueurs, pas sur la soirée. La session ne repart de zéro qu'avec
+son bouton ⟲ (ni « Nouveau combat », ni un changement de zone) ; ⧉ copie alors le résumé de la session pour Discord.
+La page principale s'ouvre en 1400×860 (sans dépasser l'écran) ; une taille choisie à la main est gardée.
 
 Pour déplacer une fenêtre, glisser sa barre de titre. Pour la redimensionner, tirer le coin inférieur droit.
 Les réglages vont dans `%APPDATA%\LiliumDpsMeter\` (`settings.json`, `albion-codes.json`, `errors.log`, cache `icons\`).
@@ -117,6 +129,9 @@ Mêmes vérifications pour :
 - **Groupe** (`PartyJoinedEvent` 230, `PartyDisbandedEvent` 231, `PartyPlayerJoinedEvent` 232, `PartyPlayerLeftEvent` 234,
   `PartyPlayerUpdatedEvent` 239, `PartyMemberSeenEvents` [278], index dans `Party`) : inviter puis exclure quelqu'un,
   la colonne « groupe » doit suivre ; lancer le meter déjà en groupe, les membres doivent apparaître en quelques secondes.
+- **Kills** (`KillEvent`, 164 par défaut, index dans `Kill` : `VictimName` 2, `VictimGuild` 3, `KillerName` 10,
+  `KillerGuild` 11) : une mort en PvP doit apparaître dans le fil de la session PvP.
+- **Guilde du joueur local** (`Join.Guild`, 58) : votre guilde doit s'afficher dans la colonne Guilde.
 
 `albion-codes.json` porte une `Revision` : quand une nouvelle version de l'appli change les valeurs par défaut, un
 fichier plus ancien est remplacé au lancement (l'ancien est gardé en `albion-codes.json.bak`, à recopier si vous

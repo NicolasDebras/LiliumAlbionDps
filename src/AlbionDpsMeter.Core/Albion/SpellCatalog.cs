@@ -17,6 +17,8 @@ public sealed class SpellCatalog
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = false };
 
     private readonly Dictionary<int, SpellEntry> _byIndex;
+    /// <summary>Nom traduit par id de sort (premier rencontré) : sert à nommer les effets sans traduction.</summary>
+    private readonly Dictionary<string, string> _translatedById = new(StringComparer.Ordinal);
 
     /// <summary>Entrées nulles ignorées ; index en double (fichier édité à la main) : la dernière l'emporte.</summary>
     public SpellCatalog(IEnumerable<SpellEntry?> entries)
@@ -24,6 +26,8 @@ public sealed class SpellCatalog
         _byIndex = new Dictionary<int, SpellEntry>();
         foreach (var entry in entries)
             if (entry is not null) _byIndex[entry.Index] = entry;
+        foreach (var entry in _byIndex.Values.OrderBy(e => e.Index))
+            if (Translated(entry) is { } name) _translatedById.TryAdd(entry.Id, name);
     }
 
     public static SpellCatalog Empty { get; } = new(Array.Empty<SpellEntry>());
@@ -32,11 +36,38 @@ public sealed class SpellCatalog
 
     public SpellEntry? Find(int index) => _byIndex.GetValueOrDefault(index);
 
-    /// <summary>Nom français, « Sort #n » si inconnu, « Attaque auto » si le jeu n'envoie pas de sort (index négatif : attaques automatiques).</summary>
-    public string Name(int index) =>
-        index < 0 ? "Attaque auto"
-        : Find(index) is { } entry ? (entry.Fr is { Length: > 0 } fr ? fr : entry.En is { Length: > 0 } en ? en : $"Sort #{index}")
-        : $"Sort #{index}";
+    /// <summary>
+    /// Nom français (sinon anglais), « Sort #n » si inconnu, « Attaque auto » si le jeu n'envoie pas de sort (index
+    /// négatif : attaques automatiques). Un effet que le jeu ne traduit pas (HOLYORB_EFFECT) prend le nom de son
+    /// sort de base suivi de « (effet) », sinon son id rendu lisible.
+    /// </summary>
+    public string Name(int index)
+    {
+        if (index < 0) return "Attaque auto";
+        if (Find(index) is not { } entry) return $"Sort #{index}";
+        if (Translated(entry) is { } name) return name;
+        return string.IsNullOrEmpty(entry.Id) ? $"Sort #{index}" : FromId(entry.Id);
+    }
+
+    /// <summary>Vrai nom (pas l'id recopié tel quel, ce que fait le jeu quand la traduction manque).</summary>
+    private static string? Translated(SpellEntry entry)
+    {
+        foreach (var name in new[] { entry.Fr, entry.En })
+            if (!string.IsNullOrWhiteSpace(name) && name != entry.Id) return name;
+        return null;
+    }
+
+    private string FromId(string id)
+    {
+        // Sort de base : on retire les suffixes un par un (HOLYORB_EFFECT_PULSE → HOLYORB_EFFECT → HOLYORB).
+        for (var cut = id.LastIndexOf('_'); cut > 0; cut = id.LastIndexOf('_', cut - 1))
+            if (_translatedById.TryGetValue(id[..cut], out var baseName)) return $"{baseName} (effet)";
+
+        var words = id.ToLowerInvariant().Split('_', StringSplitOptions.RemoveEmptyEntries);
+        if (words.Length == 0) return id;
+        var text = string.Join(' ', words);
+        return char.ToUpperInvariant(text[0]) + text[1..];
+    }
 
     public static SpellCatalog FromJson(string json) =>
         new(JsonSerializer.Deserialize<List<SpellEntry?>>(json, Json) ?? new List<SpellEntry?>());

@@ -39,6 +39,7 @@ public sealed class DamageMeter
     private string? _localName;
     private string? _localGuid;
     private double _sessionFame;
+    private PvpSession _pvp = new();
     private readonly double[] _sessionFameBySource = new double[Enum.GetValues<FameSource>().Length];
     private DateTime? _sessionFameStart;
 
@@ -196,7 +197,8 @@ public sealed class DamageMeter
     }
 
     /// <param name="guid">Guid du personnage (hexa), pour reconnaître son propre départ du groupe.</param>
-    public void SetLocalPlayer(long objectId, string name, string? guid = null)
+    /// <param name="guild">Guilde du joueur local (réponse Join), sinon celle déjà connue.</param>
+    public void SetLocalPlayer(long objectId, string name, string? guid = null, string? guild = null)
     {
         lock (_lock)
         {
@@ -205,7 +207,8 @@ public sealed class DamageMeter
             if (_localName != name) _localGuid = null;
             _localName = name;
             _localGuid = guid ?? _localGuid;
-            _players[objectId] = new PlayerInfo(name, _players.GetValueOrDefault(objectId)?.Guild);
+            var knownGuild = string.IsNullOrEmpty(guild) ? _players.GetValueOrDefault(objectId)?.Guild : guild;
+            _players[objectId] = new PlayerInfo(name, knownGuild);
             ReplayPendingLocked(objectId);
         }
     }
@@ -246,6 +249,16 @@ public sealed class DamageMeter
             var target = targetAlreadyCounted ? null : _players.GetValueOrDefault(targetId);
             if (causer is null && !replay) KeepPending(targetId, causerId, healthChange, timestamp, spellIndex, targetCounted: target is not null);
             if (causer is null && target is null) return;
+
+            // Session PvP : coup entre deux joueurs connus (les mobs ne le sont jamais), l'un des deux du groupe.
+            // Seulement quand l'auteur est connu : un coup en attente n'est compté qu'à son identification.
+            if (causer is not null && _players.GetValueOrDefault(targetId) is { } targetPlayer && targetPlayer.Name != causer.Name)
+            {
+                var causerInParty = IsInPartyLocked(causer.Name);
+                var targetInParty = IsInPartyLocked(targetPlayer.Name);
+                if (causerInParty || targetInParty)
+                    _pvp.RecordHit(causer.Name, causer.Guild, causerInParty, targetPlayer.Name, targetPlayer.Guild, targetInParty, healthChange, timestamp);
+            }
 
             if (replay)
             {
@@ -328,7 +341,32 @@ public sealed class DamageMeter
             _sessionFame += gained;
             _sessionFameBySource[(int)source] += gained;
             _sessionFameStart ??= timestamp;
+            if (source == FameSource.Pvp) _pvp.AddKillFame(gained, timestamp);
         }
+    }
+
+    /// <summary>Kill annoncé par le jeu : gardé dans la session PvP si le tueur ou la victime est du groupe.</summary>
+    public void RecordKill(DateTime time, string killer, string? killerGuild, string victim, string? victimGuild)
+    {
+        if (string.IsNullOrWhiteSpace(killer) || string.IsNullOrWhiteSpace(victim)) return;
+        lock (_lock)
+        {
+            _pvp.RecordKill(new KillRecord(time, killer, NullIfEmpty(killerGuild), victim, NullIfEmpty(victimGuild),
+                IsInPartyLocked(killer), IsInPartyLocked(victim)));
+        }
+    }
+
+    private static string? NullIfEmpty(string? value) => string.IsNullOrEmpty(value) ? null : value;
+
+    /// <summary>Session PvP du groupe, tous combats confondus (pas remise à zéro par « Nouveau combat »).</summary>
+    public PvpSnapshot PvpSession()
+    {
+        lock (_lock) return _pvp.Snapshot(_localName);
+    }
+
+    public void ResetPvpSession()
+    {
+        lock (_lock) _pvp = new PvpSession();
     }
 
     /// <summary>
@@ -339,6 +377,7 @@ public sealed class DamageMeter
     {
         lock (_lock)
         {
+            if (from == FameSource.Pvp && to != FameSource.Pvp) _pvp.AddKillFame(-amount, DateTime.MinValue);
             var moved = Math.Min(amount, _sessionFameBySource[(int)from]);
             if (moved <= 0) return;
             _sessionFameBySource[(int)from] -= moved;

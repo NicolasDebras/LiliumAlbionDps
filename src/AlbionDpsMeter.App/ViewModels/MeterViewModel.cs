@@ -48,6 +48,7 @@ public sealed class MeterViewModel : ObservableObject, IDisposable
         _diagnostic.Enabled = settings.Diagnostic;
         _icons.Enabled = settings.ShowIcons;
         Detail = new DetailViewModel(_meter, LoadSpells(), _icons) { PartyOnly = settings.PartyOnly };
+        Pvp = new PvpViewModel(_meter);
 
         ResetCommand = new RelayCommand(() =>
         {
@@ -75,6 +76,29 @@ public sealed class MeterViewModel : ObservableObject, IDisposable
 
     /// <summary>Page principale (tableau détaillé, sorts, courbe, historique, fame).</summary>
     public DetailViewModel Detail { get; }
+
+    /// <summary>Session PvP du groupe (vue « Session PvP » de la page principale).</summary>
+    public PvpViewModel Pvp { get; }
+
+    /// <summary>Page principale sur la session PvP plutôt que sur les combats (mémorisé).</summary>
+    public bool ShowPvp
+    {
+        get => _settings.ShowPvp;
+        set
+        {
+            if (_settings.ShowPvp == value) return;
+            _settings.ShowPvp = value;
+            Raise();
+            Raise(nameof(ShowFights));
+            Refresh();
+        }
+    }
+
+    public bool ShowFights
+    {
+        get => !_settings.ShowPvp;
+        set { if (value) ShowPvp = false; }
+    }
 
     public ICommand ResetCommand { get; }
     public ICommand CopyCommand { get; }
@@ -112,7 +136,7 @@ public sealed class MeterViewModel : ObservableObject, IDisposable
         set { _settings.CheckUpdates = value; Raise(); }
     }
 
-    /// <summary>Icônes des sorts (render.albiononline.com, mises en cache) : coupé par défaut.</summary>
+    /// <summary>Icônes des sorts (render.albiononline.com, mises en cache) : activé par défaut.</summary>
     public bool ShowIcons
     {
         get => _settings.ShowIcons;
@@ -371,7 +395,11 @@ public sealed class MeterViewModel : ObservableObject, IDisposable
         var fame = _meter.Fame(now);
         Fame = fame.Session > 0 ? $"{MeterFormat.Compact(fame.Session)} fame · {MeterFormat.Compact(fame.PerHour)}/h" : "";
 
-        if (!IsCompact) Detail.Refresh(now);
+        if (!IsCompact)
+        {
+            Detail.Refresh(now);
+            if (ShowPvp) Pvp.Refresh();
+        }
         else RefreshCompact();
 
         NeedsZoneChange = _meter.NeedsZoneChange;
@@ -410,11 +438,17 @@ public sealed class MeterViewModel : ObservableObject, IDisposable
 
     private void CopySummary()
     {
-        var snapshot = _meter.Snapshot(_settings.Sort, _settings.OnlyMe, _settings.PartyOnly);
-        if (snapshot.IsEmpty) return;
+        string? text;
+        if (!IsCompact && ShowPvp) text = Pvp.Summary();
+        else
+        {
+            var snapshot = _meter.Snapshot(_settings.Sort, _settings.OnlyMe, _settings.PartyOnly);
+            text = snapshot.IsEmpty ? null : MeterFormat.Summary(snapshot, _settings.Sort);
+        }
+        if (text is null) return;
         try
         {
-            Clipboard.SetText(MeterFormat.Summary(snapshot, _settings.Sort));
+            Clipboard.SetText(text);
             ShowNotice("Résumé copié — collez-le sur Discord");
         }
         catch (Exception ex)

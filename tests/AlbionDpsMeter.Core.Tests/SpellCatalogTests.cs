@@ -82,6 +82,24 @@ public class SpellCatalogTests
     }
 
     [Fact]
+    public void Untranslated_effects_take_their_base_spell_name()
+    {
+        // Vu dans spells.json : le jeu recopie l'id quand la traduction manque (index 3434).
+        var catalog = new SpellCatalog(new[]
+        {
+            new SpellEntry(3433, "HOLYORB", "Orbe sacré", "Holy Orb"),
+            new SpellEntry(3434, "HOLYORB_EFFECT", "HOLYORB_EFFECT", "HOLYORB_EFFECT"),
+            new SpellEntry(3435, "HOLYORB_EFFECT_PULSE", "HOLYORB_EFFECT_PULSE", ""),
+            new SpellEntry(9000, "MYSTERY_AURA_EFFECT", "MYSTERY_AURA_EFFECT", "MYSTERY_AURA_EFFECT"),
+            new SpellEntry(9001, "MOB_ONLY", "Nom anglais seulement", "Nom anglais seulement"),
+        });
+        Assert.Equal("Orbe sacré (effet)", catalog.Name(3434));
+        Assert.Equal("Orbe sacré (effet)", catalog.Name(3435));
+        Assert.Equal("Mystery aura effect", catalog.Name(9000));
+        Assert.Equal("Nom anglais seulement", catalog.Name(9001));
+    }
+
+    [Fact]
     public void Catalog_json_round_trip()
     {
         var json = SpellCatalog.ToJson(new[] { new SpellEntry(1, "X", "Éclair", "Bolt") });

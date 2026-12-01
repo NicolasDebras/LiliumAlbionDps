@@ -28,6 +28,11 @@ public sealed class AlbionCodes
     /// de la kill fame (même forme, sans fame de base). Vérifié en jeu (novembre 2026).
     /// </summary>
     public int NewItemEvent { get; set; } = 30;
+    /// <summary>
+    /// Un joueur en tue un autre (à portée du client) : victime, tueur et leurs guildes. Vérifié en ZvZ (novembre 2026).
+    /// Le jeu n'envoie pas les assists.
+    /// </summary>
+    public int KillEvent { get; set; } = 164;
 
     /// <summary>
     /// Révision des valeurs par défaut. Un <c>albion-codes.json</c> d'une révision plus ancienne est remplacé
@@ -48,9 +53,10 @@ public sealed class AlbionCodes
     public int PartyPlayerUpdatedEvent { get; set; } = 239;
 
     /// <summary>
-    /// Événements envoyés régulièrement pour chaque membre du groupe présent dans la zone (compteurs partagés,
-    /// crédits de kill), nom en paramètre <see cref="PartyParams.SeenName"/>. Le jeu ne renvoie pas la liste du
-    /// groupe à un changement de zone : c'est ce qui permet de retrouver un groupe formé avant le lancement du meter.
+    /// Loot ramassé (objet ou argent, nom du ramasseur en <see cref="PartyParams.SeenName"/>) : en PvE, le jeu ne
+    /// l'envoie que pour les membres du groupe. Le jeu ne renvoie pas la liste du groupe à un changement de zone :
+    /// c'est ce qui permet de retrouver un groupe formé avant le lancement du meter. En ZvZ, il cite tous ceux qui
+    /// pillent un corps à portée : voir <c>DamageMeter.AddSeenPartyMember</c>.
     /// </summary>
     public List<int> PartyMemberSeenEvents { get; set; } = [278];
 
@@ -60,10 +66,19 @@ public sealed class AlbionCodes
     public FameParams Fame { get; set; } = new();
     public PartyParams Party { get; set; } = new();
     public NewItemParams NewItem { get; set; } = new();
+    public KillParams Kill { get; set; } = new();
 
     public sealed class NewItemParams
     {
         public byte CrafterName { get; set; } = 6;
+    }
+
+    public sealed class KillParams
+    {
+        public byte VictimName { get; set; } = 2;
+        public byte VictimGuild { get; set; } = 3;
+        public byte KillerName { get; set; } = 10;
+        public byte KillerGuild { get; set; } = 11;
     }
 
     public sealed class HealthUpdateParams
@@ -89,6 +104,8 @@ public sealed class AlbionCodes
         /// <summary>Guid du personnage (16 octets) : reconnaître son propre départ du groupe.</summary>
         public byte Guid { get; set; } = 1;
         public byte Name { get; set; } = 2;
+        /// <summary>Guilde du joueur local (vide sans guilde). Vérifié en jeu (novembre 2026).</summary>
+        public byte Guild { get; set; } = 58;
     }
 
     public sealed class FameParams

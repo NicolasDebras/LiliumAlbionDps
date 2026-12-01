@@ -26,8 +26,10 @@ public partial class MainWindow : Window
         _settings = settings;
         _frameMargin = Frame.Margin;
 
-        Width = Math.Max(MinWidth, settings.MainWidth);
-        Height = Math.Max(MinHeight, settings.MainHeight);
+        // Jamais plus grande que l'écran (95 % de la zone de travail) : un petit écran garde une fenêtre entière.
+        var area = SystemParameters.WorkArea;
+        Width = Math.Max(MinWidth, Math.Min(settings.MainWidth, area.Width * 0.95));
+        Height = Math.Max(MinHeight, Math.Min(settings.MainHeight, area.Height * 0.95));
         if (settings.MainLeft is { } left && settings.MainTop is { } top)
         {
             Left = left;
@@ -64,6 +66,15 @@ public partial class MainWindow : Window
         view.SortDescriptions.Add(new SortDescription(damage.SortMemberPath, ListSortDirection.Descending));
         view.SortDescriptions.Add(new SortDescription(nameof(DetailRowViewModel.Name), ListSortDirection.Ascending));
         SyncLiveSorting(view);
+
+        // Session PvP : même principe, tri par dégâts sur joueurs.
+        var pvpDamage = PvpGrid.Columns.First(c => c.SortMemberPath == nameof(PvpRowViewModel.Damage));
+        pvpDamage.SortDirection = ListSortDirection.Descending;
+        var pvpView = CollectionViewSource.GetDefaultView(viewModel.Pvp.Rows);
+        pvpView.SortDescriptions.Add(new SortDescription(nameof(PvpRowViewModel.Damage), ListSortDirection.Descending));
+        pvpView.SortDescriptions.Add(new SortDescription(nameof(PvpRowViewModel.Name), ListSortDirection.Ascending));
+        SyncLiveSorting(pvpView);
+        PvpGrid.Sorting += (_, _) => Dispatcher.BeginInvoke(() => SyncLiveSorting(pvpView), DispatcherPriority.Background);
     }
 
     private void PlayersGrid_Sorting(object sender, DataGridSortingEventArgs e)
