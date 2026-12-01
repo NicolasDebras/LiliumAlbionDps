@@ -14,6 +14,14 @@ public class MeterFormatTests
     public void Compact(double value, string expected) => Assert.Equal(expected, MeterFormat.Compact(value));
 
     [Fact]
+    public void Fame_breakdown_skips_empty_sources()
+    {
+        Assert.Equal("PvE 95,6k · Kill 68,6k", MeterFormat.FameBreakdown(new FameStats(164175, 0, 0, 95608, 68568, 0)));
+        Assert.Equal("Craft 51,8k", MeterFormat.FameBreakdown(new FameStats(51840, 0, 0, 0, 0, 51840)));
+        Assert.Equal("", MeterFormat.FameBreakdown(new FameStats(0, 0, 0)));
+    }
+
+    [Fact]
     public void Duration_and_percent()
     {
         Assert.Equal("0:05", MeterFormat.Duration(TimeSpan.FromSeconds(5)));

@@ -212,9 +212,10 @@
               <TextBlock Style="{StaticResource StatLabel}" Text="Fame combat" />
               <TextBlock Style="{StaticResource StatValue}" Text="{Binding Detail.FightFame}" Foreground="{StaticResource Gradient}" />
             </StackPanel>
-            <StackPanel Grid.Column="1" ToolTip="Fame gagnée depuis le lancement du meter, tous combats confondus (bouton à droite pour la remettre à zéro)">
+            <StackPanel Grid.Column="1" ToolTip="Fame gagnée depuis le lancement du meter, tous combats confondus, puis sa répartition : PvE (mobs, coffres), kill fame (PvP) et craft. Bouton à droite pour la remettre à zéro.">
               <TextBlock Style="{StaticResource StatLabel}" Text="Fame cumulée" />
               <TextBlock Style="{StaticResource StatValue}" Text="{Binding Detail.SessionFame}" />
+              <TextBlock FontSize="11" Foreground="{StaticResource TextMuted}" TextTrimming="CharacterEllipsis" Text="{Binding Detail.FameBreakdown}" />
             </StackPanel>
             <StackPanel Grid.Column="2">
               <TextBlock Style="{StaticResource StatLabel}" Text="Par heure" />

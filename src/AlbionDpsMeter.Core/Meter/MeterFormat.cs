@@ -17,6 +17,11 @@ public static class MeterFormat
         return Math.Round(value).ToString("0", French);
     }
 
+    /// <summary>« PvE 95,6k · Kill 68,6k · Craft 1,2k », sans les origines à zéro ; vide si aucune fame.</summary>
+    public static string FameBreakdown(FameStats fame) => string.Join(" · ",
+        new[] { ("PvE", fame.Pve), ("Kill", fame.Pvp), ("Craft", fame.Craft) }
+            .Where(x => x.Item2 > 0).Select(x => $"{x.Item1} {Compact(x.Item2)}"));
+
     /// <summary>« 1:05 », « 12:00 », « 1:02:03 ».</summary>
     public static string Duration(TimeSpan duration) =>
         duration.TotalHours >= 1

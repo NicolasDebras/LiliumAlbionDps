@@ -77,5 +77,11 @@ public sealed record FightDetail(
     public PlayerDetail? TopDamage => Players.Where(p => p.Damage > 0).MaxBy(p => p.Damage);
 }
 
-/// <summary>Fame du joueur local sur la session (depuis le lancement ou la dernière remise à zéro).</summary>
-public sealed record FameStats(double Session, double PerHour, double CurrentFight);
+/// <summary>
+/// Fame du joueur local sur la session (depuis le lancement ou la dernière remise à zéro) ; <see cref="Pve"/>,
+/// <see cref="Pvp"/> (kill fame) et <see cref="Craft"/> en sont la répartition.
+/// </summary>
+public sealed record FameStats(double Session, double PerHour, double CurrentFight, double Pve = 0, double Pvp = 0, double Craft = 0);
+
+/// <summary>Origine d'un gain de fame.</summary>
+public enum FameSource { Pve, Pvp, Craft }

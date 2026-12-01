@@ -12,6 +12,11 @@ public sealed class AlbionMessageRouter : IPhotonListener
     private readonly Func<DateTime> _clock;
     private double? _lastTotalFame;
 
+    /// <summary>Écart maximal entre la fame d'un craft et l'objet fabriqué (vu en jeu : même lot, même milliseconde).</summary>
+    public static readonly TimeSpan CraftWindow = TimeSpan.FromSeconds(2);
+    private DateTime? _lastCraftedItem;
+    private readonly List<(double Amount, DateTime At)> _recentPlainFame = new();
+
     public AlbionMessageRouter(AlbionCodes codes, DamageMeter meter, Func<DateTime>? clock = null)
     {
         _codes = codes;
@@ -41,6 +46,7 @@ public sealed class AlbionMessageRouter : IPhotonListener
         else if (code == _codes.HealthUpdatesEvent) HandleHealthUpdates(p);
         else if (code == _codes.NewCharacterEvent) HandleNewCharacter(p);
         else if (code == _codes.UpdateFameEvent) HandleFame(p);
+        else if (code == _codes.NewItemEvent) HandleNewItem(p);
         else if (code == _codes.PartyJoinedEvent) HandlePartyJoined(p);
         else if (code == _codes.PartyPlayerJoinedEvent) HandlePartyPlayerJoined(p);
         else if (code == _codes.PartyPlayerLeftEvent) HandlePartyPlayerLeft(p);
@@ -119,7 +125,37 @@ public sealed class AlbionMessageRouter : IPhotonListener
         var gained = AsDouble(Get(p, f.FameGained)) / scale;
         if (gained is null && total is not null && _lastTotalFame is { } previous) gained = total - previous;
         if (total is not null) _lastTotalFame = total;
-        if (gained is { } value) _meter.RecordFame(value, _clock());
+        if (gained is not { } value || value <= 0) return;
+
+        var now = _clock();
+        // PvE : fame de base et primes détaillées. Sans elles : kill fame, ou craft si l'objet fabriqué arrive avec.
+        if (Get(p, f.BaseFame) is not null)
+        {
+            _meter.RecordFame(value, now, FameSource.Pve);
+            return;
+        }
+        if (_lastCraftedItem is { } crafted && (now - crafted).Duration() <= CraftWindow)
+        {
+            _meter.RecordFame(value, now, FameSource.Craft);
+            return;
+        }
+        _meter.RecordFame(value, now, FameSource.Pvp);
+        _recentPlainFame.RemoveAll(x => now - x.At > CraftWindow);
+        _recentPlainFame.Add((value, now));
+    }
+
+    /// <summary>
+    /// Objet dont l'artisan est le joueur local : un craft vient d'avoir lieu. La fame sans détail reçue juste avant
+    /// (même lot de messages) était donc celle du craft, pas une kill fame.
+    /// </summary>
+    private void HandleNewItem(IReadOnlyDictionary<byte, object?> p)
+    {
+        if (Get(p, _codes.NewItem.CrafterName) is not string crafter || crafter.Length == 0 || crafter != _meter.LocalPlayerName) return;
+        var now = _clock();
+        _lastCraftedItem = now;
+        foreach (var (amount, at) in _recentPlainFame)
+            if ((now - at).Duration() <= CraftWindow) _meter.ReclassifyFame(amount, FameSource.Pvp, FameSource.Craft);
+        _recentPlainFame.Clear();
     }
 
     /// <summary>

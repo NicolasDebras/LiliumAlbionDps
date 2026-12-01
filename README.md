@@ -4,7 +4,8 @@ DPS meter pour **Albion Online** (client lourd Windows, WPF / .NET 8) au thème 
 
 - **Page principale** : tableau complet par joueur (dégâts, DPS, soins, HPS, parts, dégâts et soins reçus, coups,
   moyenne, plus gros coup), répartition **par sort** et **courbe dans le temps** du joueur sélectionné,
-  **historique** des 10 derniers combats et **fame** gagnée (combat, cumulée depuis le lancement, fame/heure).
+  **historique** des 10 derniers combats et **fame** gagnée (combat, cumulée depuis le lancement, fame/heure),
+  la cumulée répartie en **PvE**, **kill fame** (PvP) et **craft**.
 - **Mode compact** : la petite fenêtre par-dessus le jeu, qui classe les joueurs par dégâts ou par soins
   et copie un résumé à coller sur Discord.
 
@@ -110,7 +111,9 @@ Mêmes vérifications pour :
   doit afficher leurs noms. Un sort affiché « Sort #n » est absent du catalogue, « Attaque auto » = coups sans sort (attaques automatiques).
 - **Fame** (`UpdateFameEvent`, 82 par défaut, et `Fame` : `FameGained` = gain primes comprises, `TotalFame`,
   `Scale` = 10000 car le jeu envoie la fame en virgule fixe) : tuer un mob et comparer avec le gain affiché en jeu ;
-  la fame totale (`TotalFame`) doit augmenter exactement du gain.
+  la fame totale (`TotalFame`) doit augmenter exactement du gain. Origine : la fame PvE porte sa fame de base
+  (`BaseFame`, 3) et ses primes ; sans elle, c'est de la kill fame, sauf si un objet fabriqué à votre nom arrive
+  dans les 2 s (`NewItemEvent`, 30, artisan en `NewItem.CrafterName`, 6) : c'est alors un craft.
 - **Groupe** (`PartyJoinedEvent` 230, `PartyDisbandedEvent` 231, `PartyPlayerJoinedEvent` 232, `PartyPlayerLeftEvent` 234,
   `PartyPlayerUpdatedEvent` 239, `PartyMemberSeenEvents` [278], index dans `Party`) : inviter puis exclure quelqu'un,
   la colonne « groupe » doit suivre ; lancer le meter déjà en groupe, les membres doivent apparaître en quelques secondes.

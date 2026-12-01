@@ -23,6 +23,11 @@ public sealed class AlbionCodes
     public int JoinOperation { get; set; } = 2;
     /// <summary>Fame gagnée par le joueur local (le jeu n'envoie pas celle des autres). Vérifié en jeu (novembre 2026).</summary>
     public int UpdateFameEvent { get; set; } = 82;
+    /// <summary>
+    /// Nouvel objet (équipement…) avec le nom de son artisan : envoyé avec la fame d'un craft, sert à la distinguer
+    /// de la kill fame (même forme, sans fame de base). Vérifié en jeu (novembre 2026).
+    /// </summary>
+    public int NewItemEvent { get; set; } = 30;
 
     /// <summary>
     /// Révision des valeurs par défaut. Un <c>albion-codes.json</c> d'une révision plus ancienne est remplacé
@@ -54,6 +59,12 @@ public sealed class AlbionCodes
     public JoinParams Join { get; set; } = new();
     public FameParams Fame { get; set; } = new();
     public PartyParams Party { get; set; } = new();
+    public NewItemParams NewItem { get; set; } = new();
+
+    public sealed class NewItemParams
+    {
+        public byte CrafterName { get; set; } = 6;
+    }
 
     public sealed class HealthUpdateParams
     {
@@ -87,6 +98,11 @@ public sealed class AlbionCodes
         public byte TotalFame { get; set; } = 1;
         /// <summary>Gain, primes comprises (la fame totale augmente exactement de cette valeur).</summary>
         public byte FameGained { get; set; } = 2;
+        /// <summary>
+        /// Fame de base avant primes : présente seulement pour la fame PvE (mobs, coffres), avec les primes en 4 et 6.
+        /// Absente pour la kill fame (PvP) et le craft. Vérifié en jeu (ZvZ et craft, novembre 2026).
+        /// </summary>
+        public byte BaseFame { get; set; } = 3;
         /// <summary>Le jeu transmet la fame en virgule fixe : valeur reçue / Scale = fame affichée en jeu.</summary>
         public double Scale { get; set; } = 10000;
     }

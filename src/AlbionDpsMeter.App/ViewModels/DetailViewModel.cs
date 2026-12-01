@@ -35,6 +35,7 @@ public sealed class DetailViewModel : ObservableObject
     private string _fightFame = "—";
     private string _sessionFame = "—";
     private string _famePerHour = "—";
+    private string _fameBreakdown = "";
     private string _selectedTitle = "Groupe";
     private bool _isEmpty = true;
     private bool _hasNoSpells = true;
@@ -166,6 +167,8 @@ public sealed class DetailViewModel : ObservableObject
     public string FightFame { get => _fightFame; private set => Set(ref _fightFame, value); }
     public string SessionFame { get => _sessionFame; private set => Set(ref _sessionFame, value); }
     public string FamePerHour { get => _famePerHour; private set => Set(ref _famePerHour, value); }
+    /// <summary>Fame cumulée par origine (PvE, kill fame, craft), vide tant qu'aucune fame.</summary>
+    public string FameBreakdown { get => _fameBreakdown; private set => Set(ref _fameBreakdown, value); }
     public string SelectedTitle { get => _selectedTitle; private set => Set(ref _selectedTitle, value); }
     public bool IsEmpty { get => _isEmpty; private set => Set(ref _isEmpty, value); }
     public bool HasNoSpells { get => _hasNoSpells; private set => Set(ref _hasNoSpells, value); }
@@ -181,6 +184,7 @@ public sealed class DetailViewModel : ObservableObject
         var fame = _meter.Fame(now);
         SessionFame = fame.Session > 0 ? MeterFormat.Compact(fame.Session) : "—";
         FamePerHour = fame.PerHour > 0 ? MeterFormat.Compact(fame.PerHour) + "/h" : "—";
+        FameBreakdown = MeterFormat.FameBreakdown(fame);
 
         if (_selectedFight.IsCurrent) Show(_meter.CurrentDetail());
     }

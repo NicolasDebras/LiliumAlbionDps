@@ -39,6 +39,7 @@ public sealed class DamageMeter
     private string? _localName;
     private string? _localGuid;
     private double _sessionFame;
+    private readonly double[] _sessionFameBySource = new double[Enum.GetValues<FameSource>().Length];
     private DateTime? _sessionFameStart;
 
     /// <summary>Nouveau combat si aucun dégât/soin depuis ce délai (null = jamais automatique).</summary>
@@ -317,15 +318,31 @@ public sealed class DamageMeter
             RecordLocked(hit.TargetId, objectId, hit.HealthChange, hit.Timestamp, hit.SpellIndex, replay: true, targetAlreadyCounted: hit.TargetCounted);
     }
 
-    /// <summary>Fame gagnée par le joueur local (combat en cours + session).</summary>
-    public void RecordFame(double gained, DateTime timestamp)
+    /// <summary>Fame gagnée par le joueur local (combat en cours + session), rangée par origine.</summary>
+    public void RecordFame(double gained, DateTime timestamp, FameSource source = FameSource.Pve)
     {
         if (gained <= 0 || double.IsNaN(gained) || double.IsInfinity(gained)) return;
         lock (_lock)
         {
             _fight.Fame += gained;
             _sessionFame += gained;
+            _sessionFameBySource[(int)source] += gained;
             _sessionFameStart ??= timestamp;
+        }
+    }
+
+    /// <summary>
+    /// Change l'origine d'une fame déjà comptée (le total ne bouge pas) : la preuve d'un craft peut arriver juste
+    /// après la fame. Sans effet au-delà de ce qui a été compté pour <paramref name="from"/> (remise à zéro entre-temps).
+    /// </summary>
+    public void ReclassifyFame(double amount, FameSource from, FameSource to)
+    {
+        lock (_lock)
+        {
+            var moved = Math.Min(amount, _sessionFameBySource[(int)from]);
+            if (moved <= 0) return;
+            _sessionFameBySource[(int)from] -= moved;
+            _sessionFameBySource[(int)to] += moved;
         }
     }
 
@@ -336,7 +353,9 @@ public sealed class DamageMeter
             var window = _sessionFameStart is { } start ? now - start : TimeSpan.Zero;
             if (window < MinFameWindow) window = MinFameWindow;
             var perHour = _sessionFame > 0 ? _sessionFame / window.TotalHours : 0;
-            return new FameStats(_sessionFame, perHour, _fight.Fame);
+            var by = _sessionFameBySource;
+            return new FameStats(_sessionFame, perHour, _fight.Fame,
+                by[(int)FameSource.Pve], by[(int)FameSource.Pvp], by[(int)FameSource.Craft]);
         }
     }
 
@@ -345,6 +364,7 @@ public sealed class DamageMeter
         lock (_lock)
         {
             _sessionFame = 0;
+            Array.Clear(_sessionFameBySource);
             _sessionFameStart = null;
         }
     }
