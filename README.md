@@ -6,7 +6,7 @@ DPS meter pour **Albion Online** (client lourd Windows, WPF / .NET 8) au thème 
   moyenne, plus gros coup), répartition **par sort** et **courbe dans le temps** du joueur sélectionné,
   **historique** des 10 derniers combats et **fame** gagnée (combat, cumulée depuis le lancement, fame/heure),
   la cumulée répartie en **PvE**, **kill fame** (PvP) et **craft**.
-- **Session PvP** (page principale, « Combats / Session PvP ») : votre groupe contre les joueurs sur toute la soirée,
+- **Session PvP** (page principale, bascule « PvE / Session PvP ») : votre groupe contre les joueurs sur toute la soirée,
   tous combats confondus : kills, morts, dégâts et soins sur des joueurs (mobs exclus), DPS sur le temps de combat,
   dégâts reçus, kill fame, et le fil des kills et morts du groupe.
 - **Mode compact** : la petite fenêtre par-dessus le jeu, qui classe les joueurs par dégâts ou par soins
