@@ -123,10 +123,17 @@ public sealed class AlbionMessageRouter : IPhotonListener
 
         var total = AsDouble(Get(p, f.TotalFame)) / scale;
         // Gain réel, primes comprises (premium…) : vérifié en jeu, la fame totale augmente exactement de cette valeur.
-        var gained = AsDouble(Get(p, f.FameGained)) / scale;
-        if (gained is null && total is not null && _lastTotalFame is { } previous) gained = total - previous;
+        var sent = AsDouble(Get(p, f.FameGained)) / scale;
+        var gained = sent;
+        var previous = _lastTotalFame;
+        if (gained is null && total is not null && previous is not null) gained = total - previous;
         if (total is not null) _lastTotalFame = total;
         if (gained is not { } value || value <= 0) return;
+
+        // Gain annoncé qui n'est pas de la fame gagnée (vu en raid : 200 000 et 50 000 en début de session, sans le
+        // drapeau 5, avec 7) : la fame totale du personnage n'augmente pas. Ni PvE, ni kill fame.
+        if (sent is not null && Get(p, f.EarnedFlag) is null) return;
+        if (sent is not null && total is not null && previous is not null && total == previous) return;
 
         var now = _clock();
         // PvE : fame de base et primes détaillées. Sans elles : kill fame, ou craft si l'objet fabriqué arrive avec.

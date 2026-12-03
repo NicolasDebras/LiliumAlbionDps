@@ -120,6 +120,11 @@ public sealed class AlbionCodes
         /// Absente pour la kill fame (PvP) et le craft. Vérifié en jeu (ZvZ et craft, novembre 2026).
         /// </summary>
         public byte BaseFame { get; set; } = 3;
+        /// <summary>
+        /// Présent sur toute fame gagnée (PvE, kill fame, craft). Absent sur une fame qui n'augmente pas la fame
+        /// totale (paramètre 7 à la place, crédits ou tomes au début d'une session) : ignorée. Vérifié en raid (décembre 2026).
+        /// </summary>
+        public byte EarnedFlag { get; set; } = 5;
         /// <summary>Le jeu transmet la fame en virgule fixe : valeur reçue / Scale = fame affichée en jeu.</summary>
         public double Scale { get; set; } = 10000;
     }

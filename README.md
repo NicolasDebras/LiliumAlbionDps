@@ -125,7 +125,9 @@ Mêmes vérifications pour :
   `Scale` = 10000 car le jeu envoie la fame en virgule fixe) : tuer un mob et comparer avec le gain affiché en jeu ;
   la fame totale (`TotalFame`) doit augmenter exactement du gain. Origine : la fame PvE porte sa fame de base
   (`BaseFame`, 3) et ses primes ; sans elle, c'est de la kill fame, sauf si un objet fabriqué à votre nom arrive
-  dans les 2 s (`NewItemEvent`, 30, artisan en `NewItem.CrafterName`, 6) : c'est alors un craft.
+  dans les 2 s (`NewItemEvent`, 30, artisan en `NewItem.CrafterName`, 6) : c'est alors un craft. Une fame annoncée
+  sans le drapeau `EarnedFlag` (5), ou qui n'augmente pas la fame totale, n'est pas comptée (vu en début de session
+  de raid : 200 000 et 50 000 qui ne sont pas de la fame gagnée).
 - **Groupe** (`PartyJoinedEvent` 230, `PartyDisbandedEvent` 231, `PartyPlayerJoinedEvent` 232, `PartyPlayerLeftEvent` 234,
   `PartyPlayerUpdatedEvent` 239, `PartyMemberSeenEvents` [278], index dans `Party`) : inviter puis exclure quelqu'un,
   la colonne « groupe » doit suivre ; lancer le meter déjà en groupe, les membres doivent apparaître en quelques secondes.

@@ -26,14 +26,20 @@ public class FameSourceTests
         _router.OnEvent(new PhotonEvent(1, p));
     }
 
+    // Fame totale du personnage : comme en jeu, elle augmente exactement du gain à chaque événement.
+    private long _total = 11019748979059L;
+
     // Mob : fame de base (3), primes (4, 6, 9).
     private void PveFame() => Event(_codes.UpdateFameEvent, new()
     {
-        [0] = 1L, [1] = 11019748979059L, [2] = 303241543L, [3] = 47212000L, [4] = 201638160L, [5] = true, [6] = 0.17999995f, [9] = 100L,
+        [0] = 1L, [1] = _total += 303241543L, [2] = 303241543L, [3] = 47212000L, [4] = 201638160L, [5] = true, [6] = 0.17999995f, [9] = 100L,
     });
 
     // Kill fame en ZvZ et fame de craft : même forme, sans détail.
-    private void PlainFame(long gained) => Event(_codes.UpdateFameEvent, new() { [0] = 1L, [1] = 11020179726363L, [2] = gained, [5] = true });
+    private void PlainFame(long gained) => Event(_codes.UpdateFameEvent, new() { [0] = 1L, [1] = _total += gained, [2] = gained, [5] = true });
+
+    // Vu en raid au début d'une session : 200 000 annoncés, sans le drapeau 5, avec 7, la fame totale ne bouge pas.
+    private void NotEarnedFame(long gained, int marker) => Event(_codes.UpdateFameEvent, new() { [0] = 1L, [1] = _total, [2] = gained, [7] = marker });
 
     private void CraftedItem(string crafter) => Event(_codes.NewItemEvent, new()
     {
@@ -48,6 +54,22 @@ public class FameSourceTests
         Assert.Equal(30324.1543, fame.Pve, 4);
         Assert.Equal(0, fame.Pvp);
         Assert.Equal(fame.Session, fame.Pve + fame.Pvp + fame.Craft, 6);
+    }
+
+    [Fact]
+    public void Fame_that_does_not_raise_the_total_is_ignored()
+    {
+        NotEarnedFame(2000000000L, 511);
+        NotEarnedFame(2000000000L, 511);
+        PveFame();
+        NotEarnedFame(500000000L, 509);
+        // Même avec le drapeau, une fame totale inchangée n'est pas un gain.
+        Event(_codes.UpdateFameEvent, new() { [0] = 1L, [1] = _total, [2] = 500000000L, [5] = true });
+
+        var fame = _meter.Fame(T0);
+        Assert.Equal(30324.1543, fame.Session, 4);
+        Assert.Equal(0, fame.Pvp);
+        Assert.Equal(0, _meter.PvpSession().KillFame);
     }
 
     [Fact]

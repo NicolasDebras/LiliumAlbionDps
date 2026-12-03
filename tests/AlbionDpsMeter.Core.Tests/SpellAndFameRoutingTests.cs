@@ -61,8 +61,9 @@ public class SpellAndFameRoutingTests
     public void Fame_event_is_scaled_and_other_players_are_ignored()
     {
         _meter.SetLocalPlayer(42, "Nico");
-        _router.OnEvent(Event(_codes.UpdateFameEvent, new() { [0] = 42L, [1] = 10_000_000_000L, [2] = 12_340_000L }));
-        _router.OnEvent(Event(_codes.UpdateFameEvent, new() { [0] = 43L, [2] = 50_000_000L }));
+        // [5] : drapeau présent sur toute fame gagnée en jeu (voir AlbionCodes.Fame.EarnedFlag).
+        _router.OnEvent(Event(_codes.UpdateFameEvent, new() { [0] = 42L, [1] = 10_000_000_000L, [2] = 12_340_000L, [5] = true }));
+        _router.OnEvent(Event(_codes.UpdateFameEvent, new() { [0] = 43L, [2] = 50_000_000L, [5] = true }));
         Assert.Equal(1234, _meter.Fame(T0).Session, 6);
     }
 
