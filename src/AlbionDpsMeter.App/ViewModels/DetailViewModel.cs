@@ -173,8 +173,10 @@ public sealed class DetailViewModel : ObservableObject
     public bool IsEmpty { get => _isEmpty; private set => Set(ref _isEmpty, value); }
     public bool HasNoSpells { get => _hasNoSpells; private set => Set(ref _hasNoSpells, value); }
     /// <summary>Dégâts par seconde lissés (5 s) du joueur sélectionné, ou du groupe.</summary>
-    public IReadOnlyList<double> Timeline { get => _timeline; private set => Set(ref _timeline, value); }
-    public IReadOnlyList<double> HealTimeline { get => _healTimeline; private set => Set(ref _healTimeline, value); }
+    // Courbes : remplacées seulement si les valeurs changent, sinon le graphique serait redessiné deux fois par
+    // seconde pour rien (un long combat sans nouveaux coups ramait).
+    public IReadOnlyList<double> Timeline { get => _timeline; private set { if (!_timeline.SequenceEqual(value)) Set(ref _timeline, value); } }
+    public IReadOnlyList<double> HealTimeline { get => _healTimeline; private set { if (!_healTimeline.SequenceEqual(value)) Set(ref _healTimeline, value); } }
 
     /// <summary>Appelé par le minuteur tant que la page principale est visible.</summary>
     public void Refresh(DateTime now)
@@ -186,7 +188,7 @@ public sealed class DetailViewModel : ObservableObject
         FamePerHour = fame.PerHour > 0 ? MeterFormat.Compact(fame.PerHour) + "/h" : "—";
         FameBreakdown = MeterFormat.FameBreakdown(fame);
 
-        if (_selectedFight.IsCurrent) Show(_meter.CurrentDetail());
+        if (_selectedFight.IsCurrent) Show(_meter.CurrentDetail(), periodic: true);
     }
 
     private void Reshow() => Show(_selectedFight.Fight ?? _meter.CurrentDetail());
@@ -216,7 +218,11 @@ public sealed class DetailViewModel : ObservableObject
         else Raise(nameof(SelectedFight)); // la liste a été reconstruite : la ListBox doit resélectionner
     }
 
-    private void Show(FightDetail all)
+    /// <param name="periodic">
+    /// Rafraîchissement du minuteur : les courbes ne suivent qu'à <see cref="MeterFormat.ChartRefreshInterval"/>.
+    /// Changement de combat, de filtre ou de sélection : tout est redessiné tout de suite.
+    /// </param>
+    private void Show(FightDetail all, bool periodic = false)
     {
         var fight = _partyOnly ? all.OnlyPlayers(_meter.IsInParty) : all;
         var hidden = all.Players.Count - fight.Players.Count;
@@ -254,13 +260,21 @@ public sealed class DetailViewModel : ObservableObject
             _rowsByName.Remove(gone);
         }
 
-        UpdateGraph();
+        var now = DateTime.UtcNow;
+        var charts = !periodic || now - _lastCharts >= MeterFormat.ChartRefreshInterval(fight.Duration);
+        if (charts)
+        {
+            _lastCharts = now;
+            UpdateGraph();
+        }
 
         // Sélection : on garde le joueur choisi, sinon le joueur local, sinon le premier.
         if (_selectedRow is null || !_rowsByName.ContainsKey(_selectedRow.Name))
             SelectedRow = Rows.FirstOrDefault(r => r.IsLocal) ?? Rows.FirstOrDefault();
-        else UpdateSelection();
+        else UpdateSelection(charts);
     }
+
+    private DateTime _lastCharts;
 
     /// <summary>Option « Icônes des sorts » basculée : les lignes de sorts affichent ou retirent les icônes tout de suite.</summary>
     public void RefreshSpells() => UpdateSelection();
@@ -273,21 +287,17 @@ public sealed class DetailViewModel : ObservableObject
         UpdateSelection();
     }
 
-    private void UpdateSelection()
+    /// <param name="charts">Faux : seuls les sorts sont mis à jour, la courbe attend son tour (long combat).</param>
+    private void UpdateSelection(bool charts = true)
     {
         var player = _selectedRow is null ? null : _fight.Players.FirstOrDefault(p => p.Name == _selectedRow.Name);
         SelectedTitle = player?.Name ?? "Groupe";
 
         // Courbe : joueur sélectionné, ou somme du groupe si personne.
-        if (player is not null)
+        if (charts)
         {
-            Timeline = MeterFormat.Smooth(player.DamagePerSecond);
-            HealTimeline = MeterFormat.Smooth(player.HealPerSecond);
-        }
-        else
-        {
-            Timeline = MeterFormat.Smooth(Sum(_fight.Players.Select(p => p.DamagePerSecond)));
-            HealTimeline = MeterFormat.Smooth(Sum(_fight.Players.Select(p => p.HealPerSecond)));
+            Timeline = MeterFormat.Smooth(player?.DamagePerSecond ?? Sum(_fight.Players.Select(p => p.DamagePerSecond)));
+            HealTimeline = MeterFormat.Smooth(player?.HealPerSecond ?? Sum(_fight.Players.Select(p => p.HealPerSecond)));
         }
 
         var heal = _showHealSpells;
@@ -337,12 +347,18 @@ public sealed class DetailViewModel : ObservableObject
         foreach (var (item, p) in Legend.Zip(drawn))
             item.Total = MeterFormat.Compact(heal ? p.Hps : p.Dps) + (heal ? " HPS" : " DPS");
 
-        GraphSeries = drawn
+        var series = drawn
             .Where(p => !_hiddenSeries.Contains(p.Name))
             .Select(p => new ChartSeries(p.Name, MeterFormat.Smooth(heal ? p.HealPerSecond : p.DamagePerSecond),
                 SeriesBrush(slots[p.Name]!.Value), p.IsLocal))
             .ToArray();
+        if (!SameSeries(_graphSeries, series)) GraphSeries = series;
     }
+
+    /// <summary>Mêmes joueurs, couleurs et valeurs : inutile de redessiner le graphique.</summary>
+    private static bool SameSeries(IReadOnlyList<ChartSeries> a, IReadOnlyList<ChartSeries> b) =>
+        a.Count == b.Count && a.Zip(b).All(x => x.First.Name == x.Second.Name && x.First.Brush == x.Second.Brush
+            && x.First.Emphasis == x.Second.Emphasis && x.First.Values.SequenceEqual(x.Second.Values));
 
     private void ToggleSeries(LegendItemViewModel item)
     {

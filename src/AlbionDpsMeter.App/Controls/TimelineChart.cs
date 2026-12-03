@@ -74,8 +74,20 @@ public sealed class TimelineChart : FrameworkElement
 
         if (count < 2 || top <= 0) return;
 
-        if (secondary.Any(v => v > 0)) DrawSeries(dc, secondary, count, top, plot, SecondaryBrush, null);
-        DrawSeries(dc, primary, count, top, plot, LineBrush, FillBrush);
+        // Un point par pixel au plus (pics gardés) : un long combat ne se dessine pas seconde par seconde.
+        var buckets = Math.Max(2, (int)plot.Width);
+        var drawCount = Math.Min(count, buckets);
+        if (secondary.Any(v => v > 0)) DrawSeries(dc, MeterFormat.Decimate(Padded(secondary, count), buckets), drawCount, top, plot, SecondaryBrush, null);
+        DrawSeries(dc, MeterFormat.Decimate(Padded(primary, count), buckets), drawCount, top, plot, LineBrush, FillBrush);
+    }
+
+    /// <summary>Même longueur pour les deux courbes : la réduction les découpe alors aux mêmes instants.</summary>
+    private static IReadOnlyList<double> Padded(IReadOnlyList<double> values, int count)
+    {
+        if (values.Count >= count) return values;
+        var padded = new double[count];
+        for (var i = 0; i < values.Count; i++) padded[i] = values[i];
+        return padded;
     }
 
     private static void DrawSeries(DrawingContext dc, IReadOnlyList<double> values, int count, double top, Rect plot, Brush line, Brush? fill)

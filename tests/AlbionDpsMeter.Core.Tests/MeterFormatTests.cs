@@ -14,6 +14,31 @@ public class MeterFormatTests
     public void Compact(double value, string expected) => Assert.Equal(expected, MeterFormat.Compact(value));
 
     [Fact]
+    public void Decimate_keeps_peaks_and_short_curves()
+    {
+        var shortCurve = new double[] { 1, 2, 3 };
+        Assert.Same(shortCurve, MeterFormat.Decimate(shortCurve, 10));
+
+        // 3 h 30 de raid : 12 600 secondes ramenées à 600 points, le pic d'Essence de corruption reste.
+        var raid = new double[12_600];
+        raid[4_321] = 141_024;
+        raid[12_599] = 7;
+        var reduced = MeterFormat.Decimate(raid, 600);
+        Assert.Equal(600, reduced.Count);
+        Assert.Equal(141_024, reduced.Max());
+        Assert.Equal(4_321 * 600 / 12_600, reduced.ToList().IndexOf(141_024));
+        Assert.Equal(7, reduced[^1]);
+    }
+
+    [Fact]
+    public void Charts_refresh_less_often_in_long_fights()
+    {
+        Assert.Equal(TimeSpan.FromSeconds(0.5), MeterFormat.ChartRefreshInterval(TimeSpan.FromSeconds(40)));
+        Assert.Equal(TimeSpan.FromSeconds(1), MeterFormat.ChartRefreshInterval(TimeSpan.FromMinutes(10)));
+        Assert.Equal(TimeSpan.FromSeconds(5), MeterFormat.ChartRefreshInterval(TimeSpan.FromHours(3.5)));
+    }
+
+    [Fact]
     public void Fame_breakdown_skips_empty_sources()
     {
         Assert.Equal("PvE 95,6k · Kill 68,6k", MeterFormat.FameBreakdown(new FameStats(164175, 0, 0, 95608, 68568, 0)));

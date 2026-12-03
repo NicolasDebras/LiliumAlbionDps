@@ -45,6 +45,34 @@ public static class MeterFormat
         return result;
     }
 
+    /// <summary>
+    /// Fréquence de mise à jour des courbes : 0,5 s pour un combat court, jusqu'à 5 s pour un long combat (sur 3 h,
+    /// une seconde fait moins d'un pixel : redessiner deux fois par seconde ne montre rien de plus et fait ramer).
+    /// </summary>
+    public static TimeSpan ChartRefreshInterval(TimeSpan fightDuration) =>
+        TimeSpan.FromSeconds(Math.Clamp(fightDuration.TotalSeconds / 600, 0.5, 5));
+
+    /// <summary>
+    /// Réduit une courbe à <paramref name="buckets"/> points au plus, en gardant le maximum de chaque tranche :
+    /// les pics restent visibles. Un combat de 3 h (≈ 12 000 secondes) ne se dessine plus point par point sur
+    /// quelques centaines de pixels (le graphique ramait en fin de raid). Inchangée si elle est déjà assez courte.
+    /// </summary>
+    public static IReadOnlyList<double> Decimate(IReadOnlyList<double> values, int buckets)
+    {
+        if (buckets < 2 || values.Count <= buckets) return values;
+        var result = new double[buckets];
+        for (var b = 0; b < buckets; b++)
+        {
+            var start = (int)((long)b * values.Count / buckets);
+            var end = Math.Max(start + 1, (int)((long)(b + 1) * values.Count / buckets));
+            var max = values[start];
+            for (var i = start + 1; i < end; i++)
+                if (values[i] > max) max = values[i];
+            result[b] = max;
+        }
+        return result;
+    }
+
     /// <summary>Haut d'axe lisible, arrondi vers le haut : 1, 2, 2,5, 5 × 10ⁿ (0 si rien à afficher).</summary>
     public static double NiceCeiling(double value)
     {

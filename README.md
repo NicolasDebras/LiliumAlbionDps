@@ -77,7 +77,8 @@ de l'overlay y ramène. Le dernier mode utilisé est repris au lancement suivant
 Page principale : « Tableau / Graphique » au-dessus des joueurs. **Graphique** superpose une courbe par joueur
 (DPS ou HPS, moyenne sur 5 s) pour comparer le combat ; chaque joueur garde sa couleur, la vôtre est plus épaisse,
 un clic sur la légende masque une courbe, le survol affiche les valeurs de chacun à cette seconde (8 courbes au plus,
-les autres restent dans le tableau). En **Tableau**, cliquer un en-tête de colonne pour trier, une ligne pour voir les sorts et la courbe (DPS et HPS,
+les autres restent dans le tableau). Sur un long combat (raid de plusieurs heures), les courbes gardent un point par
+pixel, le pic de chaque tranche, et se mettent à jour moins souvent (jusqu'à toutes les 5 s) ; le tableau reste en direct. En **Tableau**, cliquer un en-tête de colonne pour trier, une ligne pour voir les sorts et la courbe (DPS et HPS,
 moyenne sur 5 s) de ce joueur, un combat à gauche pour revoir un combat archivé. Le bouton image de la carte « Sorts »
 (ou ⚙ → « Icônes des sorts ») affiche l'icône de chaque sort. La fame cumulée (depuis le lancement) se remet à zéro
 avec le bouton ⟲ de la tuile fame (elle n'est pas effacée par « Nouveau combat »).

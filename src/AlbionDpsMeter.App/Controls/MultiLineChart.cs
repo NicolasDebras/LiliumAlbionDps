@@ -106,15 +106,23 @@ public sealed class MultiLineChart : FrameworkElement
         Point At(IReadOnlyList<double> values, int i) =>
             new(plot.Left + plot.Width * i / (count - 1), plot.Bottom - plot.Height * Math.Clamp(values[i] / top, 0, 1));
 
+        // Un point par pixel au plus (pics gardés) : un long combat ne se dessine pas seconde par seconde.
+        // Le survol garde les valeurs exactes de chaque seconde.
+        var buckets = Math.Max(2, (int)plot.Width);
+        var drawCount = Math.Min(count, buckets);
+        Point Drawn(IReadOnlyList<double> values, int i) =>
+            new(plot.Left + plot.Width * i / (drawCount - 1), plot.Bottom - plot.Height * Math.Clamp(values[i] / top, 0, 1));
+
         // Courbe mise en avant (joueur local) dessinée en dernier, au-dessus des autres.
         foreach (var s in series.OrderBy(s => s.Emphasis))
         {
             if (s.Values.Count < 2) continue;
+            var values = MeterFormat.Decimate(s.Values.Count == count ? s.Values : Padded(s.Values, count), buckets);
             var geometry = new StreamGeometry();
             using (var ctx = geometry.Open())
             {
-                ctx.BeginFigure(At(s.Values, 0), false, false);
-                for (var i = 1; i < s.Values.Count; i++) ctx.LineTo(At(s.Values, i), true, true);
+                ctx.BeginFigure(Drawn(values, 0), false, false);
+                for (var i = 1; i < values.Count; i++) ctx.LineTo(Drawn(values, i), true, true);
             }
             geometry.Freeze();
             var pen = new Pen(s.Brush, s.Emphasis ? 3 : 2) { LineJoin = PenLineJoin.Round };
@@ -161,6 +169,13 @@ public sealed class MultiLineChart : FrameworkElement
             dc.DrawText(texts[i].name, new Point(box.Left + pad + swatch + 6, y - texts[i].name.Height / 2));
             dc.DrawText(texts[i].value, new Point(box.Right - pad - texts[i].value.Width, y - texts[i].value.Height / 2));
         }
+    }
+
+    private static IReadOnlyList<double> Padded(IReadOnlyList<double> values, int count)
+    {
+        var padded = new double[count];
+        for (var i = 0; i < Math.Min(values.Count, count); i++) padded[i] = values[i];
+        return padded;
     }
 
     private FormattedText Format(string text, double size, Brush brush) =>
