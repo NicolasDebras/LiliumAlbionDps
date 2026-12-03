@@ -293,11 +293,12 @@ public sealed class DetailViewModel : ObservableObject
         var player = _selectedRow is null ? null : _fight.Players.FirstOrDefault(p => p.Name == _selectedRow.Name);
         SelectedTitle = player?.Name ?? "Groupe";
 
-        // Courbe : joueur sélectionné, ou somme du groupe si personne.
+        // Courbe : joueur sélectionné, ou somme du groupe si personne ; en temps de combat (pauses retirées).
         if (charts)
         {
-            Timeline = MeterFormat.Smooth(player?.DamagePerSecond ?? Sum(_fight.Players.Select(p => p.DamagePerSecond)));
-            HealTimeline = MeterFormat.Smooth(player?.HealPerSecond ?? Sum(_fight.Players.Select(p => p.HealPerSecond)));
+            var combat = CombatSeconds();
+            Timeline = MeterFormat.CombatCurve(player?.DamagePerSecond ?? Sum(_fight.Players.Select(p => p.DamagePerSecond)), combat);
+            HealTimeline = MeterFormat.CombatCurve(player?.HealPerSecond ?? Sum(_fight.Players.Select(p => p.HealPerSecond)), combat);
         }
 
         var heal = _showHealSpells;
@@ -332,7 +333,8 @@ public sealed class DetailViewModel : ObservableObject
         var slots = _slots.Assign(players.Select(p => p.Name));
         var drawn = players.Where(p => slots[p.Name] is not null).ToList();
         var missing = players.Count - drawn.Count;
-        GraphNote = missing > 0 ? $"+{missing} joueur{(missing > 1 ? "s" : "")} sans courbe (8 au plus) : voir le tableau" : "";
+        GraphNote = "Axe : temps de combat, pauses entre les packs retirées · moyenne sur 15 s"
+            + (missing > 0 ? $" · +{missing} joueur{(missing > 1 ? "s" : "")} sans courbe (8 au plus) : voir le tableau" : "");
 
         // Légende : reconstruite si la liste change, sinon seuls les totaux bougent.
         if (!Legend.Select(l => l.Name).SequenceEqual(drawn.Select(p => p.Name)))
@@ -347,13 +349,20 @@ public sealed class DetailViewModel : ObservableObject
         foreach (var (item, p) in Legend.Zip(drawn))
             item.Total = MeterFormat.Compact(heal ? p.Hps : p.Dps) + (heal ? " HPS" : " DPS");
 
+        var combat = CombatSeconds();
         var series = drawn
             .Where(p => !_hiddenSeries.Contains(p.Name))
-            .Select(p => new ChartSeries(p.Name, MeterFormat.Smooth(heal ? p.HealPerSecond : p.DamagePerSecond),
+            .Select(p => new ChartSeries(p.Name, MeterFormat.CombatCurve(heal ? p.HealPerSecond : p.DamagePerSecond, combat),
                 SeriesBrush(slots[p.Name]!.Value), p.IsLocal))
             .ToArray();
         if (!SameSeries(_graphSeries, series)) GraphSeries = series;
     }
+
+    /// <summary>
+    /// Secondes où les joueurs affichés se battent : l'axe des courbes est le temps de combat, sans les pauses
+    /// entre les packs (même axe pour toutes les courbes et la courbe du joueur sélectionné).
+    /// </summary>
+    private bool[] CombatSeconds() => MeterFormat.CombatSeconds(_fight.Players.Select(p => p.DamagePerSecond));
 
     /// <summary>Mêmes joueurs, couleurs et valeurs : inutile de redessiner le graphique.</summary>
     private static bool SameSeries(IReadOnlyList<ChartSeries> a, IReadOnlyList<ChartSeries> b) =>

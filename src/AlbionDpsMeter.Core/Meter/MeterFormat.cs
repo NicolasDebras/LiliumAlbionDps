@@ -45,6 +45,45 @@ public static class MeterFormat
         return result;
     }
 
+    /// <summary>Lissage des courbes, en secondes de combat (pauses retirées).</summary>
+    public const int CurveWindow = 15;
+
+    /// <summary>Une seconde est « de combat » si quelqu'un a frappé dans les <see cref="PauseMargin"/> secondes autour.</summary>
+    public const int PauseMargin = 5;
+
+    /// <summary>
+    /// Secondes de combat d'un combat : quelqu'un parmi <paramref name="damagePerSecond"/> a frappé dans les
+    /// <paramref name="margin"/> secondes autour. Le reste = pauses entre les packs (vu en raid Avalon : 43 % du temps).
+    /// </summary>
+    public static bool[] CombatSeconds(IEnumerable<IReadOnlyList<double>> damagePerSecond, int margin = PauseMargin)
+    {
+        var lines = damagePerSecond.ToList();
+        var length = lines.Count == 0 ? 0 : lines.Max(l => l.Count);
+        var hits = new int[length + 1]; // sommes cumulées : nombre de secondes frappées avant i
+        for (var i = 0; i < length; i++)
+            hits[i + 1] = hits[i] + (lines.Any(l => i < l.Count && l[i] > 0) ? 1 : 0);
+        var combat = new bool[length];
+        for (var i = 0; i < length; i++)
+            combat[i] = hits[Math.Min(length, i + margin + 1)] - hits[Math.Max(0, i - margin)] > 0;
+        return combat;
+    }
+
+    /// <summary>Courbe sans les pauses : seulement les secondes de combat, mises bout à bout.</summary>
+    public static double[] OnlyCombat(IReadOnlyList<double> values, IReadOnlyList<bool> combat)
+    {
+        var kept = new List<double>(values.Count);
+        for (var i = 0; i < values.Count; i++)
+            if (i < combat.Count && combat[i]) kept.Add(values[i]);
+        return kept.ToArray();
+    }
+
+    /// <summary>
+    /// Courbe affichée : pauses retirées de l'axe du temps puis moyenne sur <see cref="CurveWindow"/> secondes de
+    /// combat. Un long raid se lit d'un trait au lieu de retomber à zéro entre chaque pack.
+    /// </summary>
+    public static double[] CombatCurve(IReadOnlyList<double> values, IReadOnlyList<bool> combat) =>
+        Smooth(OnlyCombat(values, combat), CurveWindow);
+
     /// <summary>
     /// Fréquence de mise à jour des courbes : 0,5 s pour un combat court, jusqu'à 5 s pour un long combat (sur 3 h,
     /// une seconde fait moins d'un pixel : redessiner deux fois par seconde ne montre rien de plus et fait ramer).

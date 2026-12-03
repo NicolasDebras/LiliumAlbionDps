@@ -75,11 +75,14 @@ de l'overlay y ramène. Le dernier mode utilisé est repris au lancement suivant
 | ⚙ | Options : moi seulement, nouveau combat à chaque zone ou après 30 s de calme, opacité (compact), mode diagnostic, icônes des sorts |
 
 Page principale : « Tableau / Graphique » au-dessus des joueurs. **Graphique** superpose une courbe par joueur
-(DPS ou HPS, moyenne sur 5 s) pour comparer le combat ; chaque joueur garde sa couleur, la vôtre est plus épaisse,
+(DPS ou HPS) pour comparer le combat ; chaque joueur garde sa couleur, la vôtre est plus épaisse,
 un clic sur la légende masque une courbe, le survol affiche les valeurs de chacun à cette seconde (8 courbes au plus,
 les autres restent dans le tableau). Sur un long combat (raid de plusieurs heures), les courbes gardent un point par
-pixel, le pic de chaque tranche, et se mettent à jour moins souvent (jusqu'à toutes les 5 s) ; le tableau reste en direct. En **Tableau**, cliquer un en-tête de colonne pour trier, une ligne pour voir les sorts et la courbe (DPS et HPS,
-moyenne sur 5 s) de ce joueur, un combat à gauche pour revoir un combat archivé. Le bouton image de la carte « Sorts »
+pixel, le pic de chaque tranche, et se mettent à jour moins souvent (jusqu'à toutes les 5 s) ; le tableau reste en direct.
+Toutes les courbes suivent le **temps de combat** : les pauses entre les packs (personne ne frappe depuis 5 s) sont
+retirées de l'axe, et la courbe est une moyenne sur 15 s de combat. Elle ne retombe donc plus à zéro entre deux packs ;
+l'axe n'est plus l'heure réelle. Les DPS du tableau restent calculés sur toute la durée du combat. En **Tableau**,
+cliquer un en-tête de colonne pour trier, une ligne pour voir les sorts et la courbe (DPS et HPS) de ce joueur, un combat à gauche pour revoir un combat archivé. Le bouton image de la carte « Sorts »
 (ou ⚙ → « Icônes des sorts ») affiche l'icône de chaque sort. La fame cumulée (depuis le lancement) se remet à zéro
 avec le bouton ⟲ de la tuile fame (elle n'est pas effacée par « Nouveau combat »).
 Un effet que le jeu ne traduit pas (`HOLYORB_EFFECT`) prend le nom de son sort suivi de « (effet) ».

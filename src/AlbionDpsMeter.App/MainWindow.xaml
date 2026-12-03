@@ -509,7 +509,8 @@
                     <Border Width="10" Height="3" CornerRadius="1.5" Background="{StaticResource Lilac}" VerticalAlignment="Center" />
                     <TextBlock Style="{StaticResource StatLabel}" Text="DPS" Margin="4,0,10,0" />
                     <Border Width="10" Height="3" CornerRadius="1.5" Background="{StaticResource Success}" VerticalAlignment="Center" />
-                    <TextBlock Style="{StaticResource StatLabel}" Text="HPS · moyenne sur 5 s" Margin="4,0,0,0" />
+                    <TextBlock Style="{StaticResource StatLabel}" Text="HPS · temps de combat, moyenne 15 s" Margin="4,0,0,0"
+                               ToolTip="Les pauses entre les packs (personne ne frappe depuis 5 s) sont retirées de l'axe du temps" />
                   </StackPanel>
                 </Grid>
                 <controls:TimelineChart Values="{Binding Detail.Timeline}" SecondaryValues="{Binding Detail.HealTimeline}"

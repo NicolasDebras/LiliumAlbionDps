@@ -31,6 +31,37 @@ public class MeterFormatTests
     }
 
     [Fact]
+    public void Pauses_between_packs_are_removed_from_the_curve()
+    {
+        // Deux joueurs : un pack (0-2 s), 20 s de pause, un autre pack (23-24 s).
+        var me = new double[25];
+        var ally = new double[25];
+        me[0] = 100; me[2] = 300; ally[1] = 50; me[24] = 200; ally[23] = 80;
+
+        var combat = MeterFormat.CombatSeconds(new[] { me, ally });
+        Assert.Equal(25, combat.Length);
+        Assert.True(combat[7]);   // 5 s après le dernier coup : encore du combat
+        Assert.False(combat[8]);  // pause
+        Assert.False(combat[17]);
+        Assert.True(combat[18]);  // 5 s avant le coup suivant
+
+        var kept = MeterFormat.OnlyCombat(me, combat);
+        Assert.Equal(8 + 7, kept.Length);
+        Assert.Equal(me.Sum(), kept.Sum());
+
+        var curve = MeterFormat.CombatCurve(me, combat);
+        Assert.Equal(kept.Length, curve.Length);
+        Assert.DoesNotContain(curve.Skip(1), v => v == 0); // plus de retour à zéro entre les packs
+    }
+
+    [Fact]
+    public void Combat_seconds_of_nothing_is_empty()
+    {
+        Assert.Empty(MeterFormat.CombatSeconds(Array.Empty<double[]>()));
+        Assert.All(MeterFormat.CombatSeconds(new[] { new double[30] }), Assert.False);
+    }
+
+    [Fact]
     public void Charts_refresh_less_often_in_long_fights()
     {
         Assert.Equal(TimeSpan.FromSeconds(0.5), MeterFormat.ChartRefreshInterval(TimeSpan.FromSeconds(40)));
